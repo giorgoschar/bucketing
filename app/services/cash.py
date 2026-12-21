@@ -713,10 +713,10 @@ def _latest_still_have(rows: list[CashMovement], first: date, last: date) -> Cas
     return max(found, key=lambda m: (m.movement_date, m.created_at or _NEVER))
 
 
-def _after(row_date: date, row_created, mark: CashMovement) -> bool:
-    if row_date != mark.movement_date:
-        return row_date > mark.movement_date
-    return (row_created or _NEVER) > (mark.created_at or _NEVER)
+def _after(row_date: date, mark: CashMovement) -> bool:
+    # A row dated the count's own day is inside the count, whenever it was
+    # entered: people count first and log the day's cash (or "Log it") after.
+    return row_date > mark.movement_date
 
 
 def _still_have_end(movements: list, expenses: list, first: date) -> Decimal | None:
@@ -733,10 +733,10 @@ def _still_have_end(movements: list, expenses: list, first: date) -> Decimal | N
         if (
             first <= m.movement_date <= last
             and m.kind != STILL_HAVE
-            and _after(m.movement_date, m.created_at, mark)
+            and _after(m.movement_date, mark)
         ):
             total += Decimal(m.amount) if m.kind == TAKE else -Decimal(m.amount)
-    total -= sum((a for d, c, a in expenses if first <= d <= last and _after(d, c, mark)), ZERO)
+    total -= sum((a for d, _c, a in expenses if first <= d <= last and _after(d, mark)), ZERO)
     return total
 
 

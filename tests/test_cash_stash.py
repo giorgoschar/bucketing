@@ -1479,3 +1479,23 @@ def test_private_cash_page_is_never_cached(client, db, authed):
     assert r.status_code == 200 and "no-store" in r.headers["cache-control"]
     sw = Path("static/sw.js").read_text()
     assert "no-store" in sw
+
+
+def test_log_it_after_a_still_have_on_the_same_day_clears_it(db, authed):
+    """Still have shows what is left to log; "Log it" saves a cash expense
+    dated today. It was spent before the count, so it must clear the gap,
+    not eat into what is in hand."""
+    _move(db, authed, "take", 100, date(2026, 2, 1))
+    _move(db, authed, "still_have", 40, date(2026, 2, 10))
+    _cash(db, authed, 60, date(2026, 2, 10))
+    (feb,) = monthly_breakdown(db, authed.household_id, authed.user_id, FEB, FEB)
+    assert feb["still_have"] == D("40.00") and feb["not_yet_logged"] == D("0.00")
+
+
+def test_a_take_logged_after_a_still_have_on_the_same_day_is_in_the_count(db, authed):
+    """Count 140, then log the ATM 100 that was already in it: still 140 in
+    hand, not 240."""
+    _move(db, authed, "still_have", 140, date(2026, 2, 10))
+    _move(db, authed, "take", 100, date(2026, 2, 10))
+    (feb,) = monthly_breakdown(db, authed.household_id, authed.user_id, FEB, FEB)
+    assert feb["still_have"] == D("140.00")
