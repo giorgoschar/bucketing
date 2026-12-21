@@ -43,7 +43,8 @@ The wallet, per member and calendar month M, is visible to the household::
     not_yet_logged(M) = spent(M) - logged(M) - outs(M)                          (floored at 0)
     still_have_end(M) = the latest ``still_have`` dated within M, plus what was
                         taken and minus what was put back, given out or logged
-                        after it (floored at 0); 0 when M has none
+                        on a later day (floored at 0; rows dated the count's own
+                        day are inside it); 0 when M has none
 
 ``logged`` is the active cash expenses (``payment_method='cash'``) credited to
 the member through :func:`app.services.money.paid_for`: the whole amount when
