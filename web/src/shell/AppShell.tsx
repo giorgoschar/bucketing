@@ -12,6 +12,7 @@ import { Toaster } from '../ui/Toast'
 import { useIsDesktop } from '../ui/useIsDesktop'
 import { TickedPrompt } from '../features/plan/pantry/TickedPrompt'
 import { resetTickedPrompt } from '../features/plan/pantry/tickedOffer'
+import { PANTRY_ENABLED } from '../features/plan/pantry/enabled'
 import { fullScreenAddress, panelOf, rememberScreen, resetScreen } from './addPanel'
 import { CloseIcon } from './icons'
 import { SearchScreen } from '../features/search/SearchScreen'
@@ -109,7 +110,7 @@ export function AppShell() {
       {desktop && panel && <Suspense fallback={null}><AddPanel /></Suspense>}
       <Toaster />
       {/* Pantry spec §4.6: the composer's post-save offer shows here, where the composer returns. */}
-      <TickedPrompt />
+      {PANTRY_ENABLED && <TickedPrompt />}
     </div>
   )
 }

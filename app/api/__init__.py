@@ -30,6 +30,7 @@ from app.api import (
     stock,
     transactions,
 )
+from app.core.config import settings as config
 
 router = APIRouter(prefix="/api/v1")
 
@@ -56,8 +57,9 @@ router.include_router(category_rules.suggestion_router)
 # 2d §7.5: 2FA set up, on and off from the new app.
 router.include_router(security.router)
 router.include_router(notification_prefs.router)
-router.include_router(stock.router)
-router.include_router(stock.products_router)
+if config.pantry_enabled:
+    router.include_router(stock.router)
+    router.include_router(stock.products_router)
 
 # Planning (spec §6.3)
 router.include_router(recurring.router)

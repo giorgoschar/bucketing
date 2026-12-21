@@ -25,7 +25,8 @@ export default defineConfig({
     react(),
     VitePWA(pwaOptions),
   ],
-  test: { environment: 'jsdom', setupFiles: ['src/test/setup.ts'] },
+  // The Pantry suites run with it on; production builds leave VITE_PANTRY unset (off).
+  test: { environment: 'jsdom', setupFiles: ['src/test/setup.ts'], env: { VITE_PANTRY: 'true' } },
   server: {
     port: 5173,
     proxy: {

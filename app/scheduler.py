@@ -851,6 +851,7 @@ def auto_mark_paid_job() -> None:
 
     Each stage is isolated so a failure in one does not discard the others.
     """
+    from app.core.config import settings
     from app.core.database import SessionLocal
 
     db = SessionLocal()
@@ -864,8 +865,11 @@ def auto_mark_paid_job() -> None:
             _notify_bill_drift,
             _notify_month_review,
             _notify_budget_thresholds,
-            _refresh_tracked_prices,
-            _notify_stock_and_prices,
+            *(
+                (_refresh_tracked_prices, _notify_stock_and_prices)
+                if settings.pantry_enabled
+                else ()
+            ),
             _purge_trash,
         ):
             try:

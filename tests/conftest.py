@@ -20,6 +20,9 @@ os.environ.setdefault("APP_SECRET_KEY", "test-secret-key-at-least-32-chars-long!
 # round-trip them, and disables the production secret-strength guard.
 os.environ.setdefault("DEBUG", "true")
 os.environ.setdefault("ENABLE_SCHEDULER", "false")
+os.environ.setdefault(
+    "PANTRY_ENABLED", "true"
+)  # the stock suites cover it; production keeps it off
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 

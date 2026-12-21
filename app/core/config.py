@@ -120,6 +120,10 @@ class Settings(BaseSettings):
     oidc_client_id: str | None = None
     oidc_client_secret: str | None = None
 
+    # Pantry (stock, shopping list, prices). Off: its API, pages and daily
+    # jobs are not mounted; its tables and data stay untouched.
+    pantry_enabled: bool = False
+
     # PosoKanei (unofficial Greek supermarket price API, see docs/POSOKANEI.md).
     # Set POSOKANEI_ENABLED=false to stop all outbound price lookups; stock
     # pages keep working and show "prices unavailable".

@@ -3,6 +3,7 @@ import { useCallback } from 'react'
 import { api } from '../../../api/client'
 import { useAction } from '../../../data/action'
 import { useCachedQuery } from '../../../data/cachedQuery'
+import { PANTRY_ENABLED } from './enabled'
 import { unwrap } from '../../../data/http'
 import { lanesSettled } from '../../../data/lanes'
 import { keys } from '../../../data/keys'
@@ -50,7 +51,7 @@ export function useShopping() {
 
 /** {low_count, ticked_count}: cheap, counts only (spec §3.3). */
 export function useStockSummary() {
-  return useCachedQuery(keys.stockSummary(), fetchStockSummary)
+  return useCachedQuery(keys.stockSummary(), fetchStockSummary, { enabled: PANTRY_ENABLED })
 }
 
 /** Splitting the list across stores is worth a badge only above this (spec §4.5). */

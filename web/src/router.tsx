@@ -2,6 +2,7 @@ import { createBrowserRouter, Navigate, type RouteObject } from 'react-router'
 import { AppShell } from './shell/AppShell'
 import { ScreenError } from './shell/ScreenError'
 import { FullScreenShell } from './shell/FullScreenShell'
+import { PANTRY_ENABLED } from './features/plan/pantry/enabled'
 import { Home } from './screens/Home'
 import { Insights } from './screens/Insights'
 import {
@@ -26,8 +27,10 @@ export const router = createBrowserRouter(
         { path: 'plan/buckets/:id', element: <BucketDetail /> },
         { path: 'plan/items', element: <Items /> },
         // Static pantry routes before any 'plan/pantry/:id'.
-        { path: 'plan/pantry/list', element: <ShoppingList /> },
-        { path: 'plan/pantry/:id', element: <PantryDetail /> },
+        ...(PANTRY_ENABLED ? [
+          { path: 'plan/pantry/list', element: <ShoppingList /> },
+          { path: 'plan/pantry/:id', element: <PantryDetail /> },
+        ] : []),
         { path: 'insights', element: <Insights /> },
         { path: 'insights/category/:id', element: <CategoryScreen /> },
         { path: 'insights/fuel', element: <FuelScreen /> },

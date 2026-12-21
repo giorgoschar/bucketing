@@ -7,16 +7,18 @@ import { Month } from './Month'
 import { Upcoming } from './Upcoming'
 import { Cash } from './cash/Cash'
 import { Pantry } from './pantry/Pantry'
+import { PANTRY_ENABLED } from './pantry/enabled'
 import './plan.css'
 
-const VIEWS = [
+const ALL_VIEWS = [
   { value: 'upcoming', label: 'Upcoming' },
   { value: 'month', label: 'Month' },
   { value: 'budgets', label: 'Buckets' },
   { value: 'cash', label: 'Cash' },
   { value: 'pantry', label: 'Pantry' },
 ] as const
-type View = (typeof VIEWS)[number]['value']
+type View = (typeof ALL_VIEWS)[number]['value']
+const VIEWS = ALL_VIEWS.filter((v) => PANTRY_ENABLED || v.value !== 'pantry')
 
 export function Plan() {
   const [params, setParams] = useSearchParams()

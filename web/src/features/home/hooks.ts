@@ -9,6 +9,7 @@ import type { EntryOut, MatchOut } from '../../data/types'
 import { useFailedQueueRows } from '../../offline/useQueue'
 import { todayISO } from '../../ui/format'
 import { useCashWallets, useQueuedCashLogged } from '../plan/cash/hooks'
+import { PANTRY_ENABLED } from '../plan/pantry/enabled'
 import { useStockSummary } from '../plan/pantry/shoppingHooks'
 import { patchEntryEverywhere } from '../plan/entryPatch'
 import { useBudgets, useCategoriesVsUsual, usePlanUpcoming } from '../plan/hooks'
@@ -73,7 +74,9 @@ export function useAttention(): { items: AttentionItem[]; ready: boolean } {
   // and comes back if the server refuses the write (Cash final review m5).
   const queuedCash = useQueuedCashLogged(today.slice(0, 7), me?.member_id)
   const cashNotLogged = me && Math.max(0, Math.round((me.wallet.not_yet_logged - queuedCash) * 100) / 100)
-  const pantryLow = useStockSummary().data?.low_count
+  const stock = useStockSummary().data
+  // Off: a summary cached while it was on must not keep the Home row alive.
+  const pantryLow = PANTRY_ENABLED ? stock?.low_count : undefined
   const failed = useFailedQueueRows()
   const bills = useBills().data
   const dismissedBills = useDismissedBills()

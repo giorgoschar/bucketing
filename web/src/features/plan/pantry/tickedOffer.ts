@@ -3,6 +3,7 @@ import { useCallback, useSyncExternalStore } from 'react'
 import { isOnline } from '../../../data/online'
 import { keys } from '../../../data/keys'
 import { db } from '../../../offline/db'
+import { PANTRY_ENABLED } from './enabled'
 import { fetchStockSummary } from './shoppingHooks'
 
 /**
@@ -53,5 +54,5 @@ export async function offerTickedPrompt(qc: QueryClient): Promise<void> {
 /** For the composer: call after a new expense saved online (status 'done'). Fire and forget. */
 export function useOfferTickedPrompt(): () => void {
   const qc = useQueryClient()
-  return useCallback(() => { void offerTickedPrompt(qc) }, [qc])
+  return useCallback(() => { if (PANTRY_ENABLED) void offerTickedPrompt(qc) }, [qc])
 }

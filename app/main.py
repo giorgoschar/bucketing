@@ -283,7 +283,8 @@ app.include_router(notifications_router.router)
 app.include_router(insights_router.router)
 app.include_router(settlement_router.router)
 app.include_router(cash.router)
-app.include_router(stock_router.router)
+if settings.pantry_enabled:
+    app.include_router(stock_router.router)
 app.include_router(api_router)
 
 

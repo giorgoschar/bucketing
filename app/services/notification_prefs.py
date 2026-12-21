@@ -7,6 +7,7 @@ from typing import NamedTuple
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.models import NotificationMute, NotificationType
 
 
@@ -23,8 +24,14 @@ ALERT_TYPES: tuple[AlertType, ...] = (
     AlertType(NotificationType.contract_expiring.value, "Bills", "Contract ending"),
     AlertType(NotificationType.bill_drift.value, "Bills", "Amount changed"),
     AlertType(NotificationType.budget_warning.value, "Buckets", "Budget limit reached"),
-    AlertType(NotificationType.stock_low.value, "Pantry", "Running low"),
-    AlertType(NotificationType.price_drop.value, "Pantry", "Price drops"),
+    *(
+        (
+            AlertType(NotificationType.stock_low.value, "Pantry", "Running low"),
+            AlertType(NotificationType.price_drop.value, "Pantry", "Price drops"),
+        )
+        if settings.pantry_enabled
+        else ()
+    ),
     AlertType(NotificationType.month_review.value, "Insights", "Month ready to review"),
     AlertType(NotificationType.ingest_created.value, "Apple Pay", "Each new purchase"),
 )
