@@ -575,6 +575,60 @@ def withdraw_and_spend(
     return create_transaction(db, household_id=household_id, bucket=bucket, user=user, data=data)
 
 
+def recount_and_spend_rest(
+    db: Session,
+    *,
+    user,
+    household_id: str,
+    bucket,
+    counted: Decimal,
+    when: date,
+    category_id: str | None = None,
+    note: str | None = None,
+    currency: str,
+    client_id: str | None = None,
+) -> CashMovement:
+    """ "Still have ``counted``, and the rest was spent": the still_have plus
+    one cash expense for the month's not-yet-logged cash it leaves (none when
+    nothing is left), in one database transaction. Dated the count's day, the
+    expense sits inside the count (:func:`_after`), so the month clears.
+    """
+    from app.schemas import TransactionCreate
+    from app.services.transactions import create_transaction
+
+    mv = add_movement(
+        db,
+        household_id,
+        user.id,
+        STILL_HAVE,
+        counted,
+        currency,
+        when,
+        note=note,
+        client_id=client_id,
+        commit=False,
+    )
+    rest = not_yet_logged(db, household_id, user.id, _first(when))
+    if rest <= 0:
+        db.commit()
+        return mv
+    data = TransactionCreate(
+        bucket_id=bucket.id,
+        amount=rest,
+        currency=currency,
+        type=TransactionType.expense,
+        paid_by=user.id,
+        category_id=category_id,
+        notes=note or "Cash spent, not logged (wallet recount)",
+        transaction_date=when,
+        payment_method=PaymentMethod.cash.value,
+    )
+    create_transaction(
+        db, household_id=household_id, bucket=bucket, user=user, data=data
+    )  # commits both
+    return mv
+
+
 # ---------------------------------------------------------------------------
 # Reading movements: each member sees their own, plus takes from their stash
 # ---------------------------------------------------------------------------

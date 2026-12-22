@@ -1499,3 +1499,31 @@ def test_a_take_logged_after_a_still_have_on_the_same_day_is_in_the_count(db, au
     _move(db, authed, "take", 100, date(2026, 2, 10))
     (feb,) = monthly_breakdown(db, authed.household_id, authed.user_id, FEB, FEB)
     assert feb["still_have"] == D("140.00")
+
+
+def test_api_recount_wallet_and_count_the_rest_as_spent(client, db, authed):
+    """Recount with "the rest was spent": what the count leaves unexplained
+    becomes one cash expense, and the month has nothing left to log."""
+    from app.core.clock import local_today
+
+    today = local_today()
+    _move(db, authed, "take", 100, today)
+    _cash(db, authed, 25, today)
+    r = client.post(
+        "/api/v1/cash/movements",
+        headers=_bearer(authed, authed.user_id),
+        json={
+            "kind": "still_have",
+            "amount": "30",
+            "spend_bucket_id": authed.bucket_id,
+        },
+    )
+    assert r.status_code == 201, r.text
+    rest = db.query(Transaction).filter(Transaction.amount == D("45")).one()
+    assert (rest.payment_method, rest.paid_by, rest.transaction_date) == (
+        "cash",
+        authed.user_id,
+        today,
+    )
+    w = wallet_summary(db, authed.household_id, authed.user_id, today.replace(day=1), today)
+    assert (w["still_have"], w["not_yet_logged"]) == (D("30.00"), D("0.00"))

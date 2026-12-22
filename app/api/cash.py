@@ -44,7 +44,7 @@ from app.services import (
     wallet_summary,
     withdraw_and_spend,
 )
-from app.services.cash import FROM_BANK, FROM_STASH, STASH_COUNT, TAKE
+from app.services.cash import FROM_BANK, FROM_STASH, STASH_COUNT, STILL_HAVE, TAKE
 from app.services.transactions import DeletedTransactionReplay, DuplicateTransaction
 from app.validators import (
     parse_amount,
@@ -67,8 +67,9 @@ class MovementIn(BaseModel):
     # A take only: whose stash it comes out of (any member's, yours
     # included); null takes it from the bank (an ATM).
     stash_owner_id: str | None = None
-    # A take only, from your own stash or the bank: also log the cash expense
-    # in this bucket, with category_id and note as its category/notes.
+    # A take from your own stash or the bank: also log the cash expense in
+    # this bucket, with category_id and note as its category/notes. A
+    # still_have: the rest was spent, log what the count leaves as one expense.
     spend_bucket_id: str | None = None
     category_id: str | None = None
     # A uuid4 the client makes once per save and keeps across retries
@@ -277,6 +278,26 @@ def create_movement(
             currency=currency,
             client_id=body.client_id,
         )
+        return _dict(mv)
+    if body.spend_bucket_id and body.kind == STILL_HAVE:
+        # Recount, and count the rest as spent this month.
+        bucket = require_bucket(db, body.spend_bucket_id, hh_id)
+        try:
+            mv = cash_svc.recount_and_spend_rest(
+                db,
+                user=user,
+                household_id=hh_id,
+                bucket=bucket,
+                counted=body.amount,
+                when=when,
+                category_id=require_category(db, body.category_id, hh_id),
+                note=body.note,
+                currency=currency,
+                client_id=body.client_id,
+            )
+        except ValidationError as exc:
+            raise HTTPException(status_code=422, detail=exc.errors()[0]["msg"]) from None
+        db.refresh(mv)
         return _dict(mv)
     if body.spend_bucket_id:
         if body.kind != TAKE or body.stash_owner_id not in (None, user.id):

@@ -67,7 +67,7 @@ export function CashSheet({ mode: initialMode, onClose, stash, members, currency
   const e = (c: number) => euros(c / 100, currency)
   const stashCents = Math.round(stash * 100)
   const fromMe = mode === 'take' && from === meId
-  const canSpend = mode === 'take' && (from === meId || from === 'bank')
+  const canSpend = (mode === 'take' && (from === meId || from === 'bank')) || mode === 'still_have'
   const spending = canSpend && spend
   const bucket = bucketId || buckets[0]?.id || ''
   const short = fromMe && valid && amount > stashCents
@@ -77,7 +77,7 @@ export function CashSheet({ mode: initialMode, onClose, stash, members, currency
     ? 'Enter an amount'
     : mode === 'take' ? `Take ${e(amount)}${spending ? ' and log it' : ''}`
       : mode === 'put_back' ? `Put back ${e(amount)}`
-        : mode === 'still_have' ? `Save ${e(amount)} in hand`
+        : mode === 'still_have' ? `Save ${e(amount)} in hand${spending ? ' and log the rest' : ''}`
           : `Add ${e(amount)}`
 
   const save = async () => {
@@ -89,12 +89,10 @@ export function CashSheet({ mode: initialMode, onClose, stash, members, currency
       movement_date: mode === 'still_have' ? todayISO() : date || null,
       note: note.trim() || null,
     }
-    if (mode === 'take') {
-      body.stash_owner_id = from === 'bank' ? null : from
-      if (spending) {
-        body.spend_bucket_id = bucket
-        body.category_id = categoryId || null
-      }
+    if (mode === 'take') body.stash_owner_id = from === 'bank' ? null : from
+    if (spending) {
+      body.spend_bucket_id = bucket
+      body.category_id = categoryId || null
     }
     setBusy(true)
     setError(null)
@@ -167,7 +165,9 @@ export function CashSheet({ mode: initialMode, onClose, stash, members, currency
 
         {canSpend && (
           <div className="cash-spend">
-            <ToggleRow label="I spent it on…" hint="Logs the expense now, so nothing is left to log" checked={spend} onChange={setSpend} />
+            {mode === 'still_have'
+              ? <ToggleRow label="The rest was spent" hint="Logs what is not yet logged this month as one cash expense" checked={spend} onChange={setSpend} />
+              : <ToggleRow label="I spent it on…" hint="Logs the expense now, so nothing is left to log" checked={spend} onChange={setSpend} />}
             {spend && (
               <div className="cash-form__row">
                 <label className="ui-field">

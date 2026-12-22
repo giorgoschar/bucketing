@@ -235,3 +235,20 @@ it('Still have is dated today, read-only, even after another mode picked an earl
   await waitFor(() => expect(posts(api)).toHaveLength(1))
   expect(posts(api)[0].body).toMatchObject({ kind: 'still_have', movement_date: '2026-10-07' })
 })
+
+it('Still have with "The rest was spent" sends the bucket and category, and says "and log the rest"', async () => {
+  const api = fakeApi({ ...readRoutes(), ...cashRoutes() })
+  renderWithProviders(<Cash />)
+  const mine = await screen.findByRole('article', { name: "Giorgos's wallet" })
+  fireEvent.click(within(mine).getByRole('button', { name: 'Still have' }))
+  const sheet = await screen.findByRole('dialog', { name: 'Still have' })
+  type(sheet, 'Amount', '15')
+  fireEvent.click(within(sheet).getByRole('switch', { name: 'The rest was spent' }))
+  fireEvent.change(within(sheet).getByLabelText('Category'), { target: { value: 'c1' } })
+  fireEvent.click(within(sheet).getByRole('button', { name: 'Save €15.00 in hand and log the rest' }))
+  await waitFor(() => expect(posts(api)).toHaveLength(1))
+  expect(posts(api)[0].body).toEqual({
+    client_id: anId, kind: 'still_have', amount: '15.00', movement_date: '2026-10-07', note: null,
+    spend_bucket_id: 'b1', category_id: 'c1',
+  })
+})
