@@ -43,7 +43,7 @@ function describe(m: CashMovementOut, p: Pick<MovementsProps, 'meId' | 'names' |
   switch (m.kind) {
     case 'stash_in': return plain('Added to your stash', tile(<PlusIcon />, 'pos'))
     case 'put_back': return plain('Put back into your stash', tile(<ArrowInIcon />, 'acc'))
-    case 'still_have': return plain(`Still have: ${e(amount)}`, tile(<WalletIcon />, 'neutral'), null)
+    case 'still_have': return plain(`Wallet recount: ${e(amount)}`, tile(<WalletIcon />, 'neutral'), null)
     case 'stash_count': return plain(`Recounted your stash (${e(amount, true)})`, tile(<CoinsIcon />, 'warn'), null)
     case 'take':
       if (m.stash_owner_id === p.meId) return plain('Took from your stash', tile(<LockIcon />, 'acc'))

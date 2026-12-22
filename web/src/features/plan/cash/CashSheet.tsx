@@ -19,9 +19,9 @@ const OWN_STASH_SHORT = 'Not enough cash in your stash.'
 const MODES = [
   { value: 'take', label: 'Take' },
   { value: 'put_back', label: 'Put back' },
-  { value: 'still_have', label: 'Still have' },
+  { value: 'still_have', label: 'Recount wallet' },
 ] as const
-const TITLES: Record<CashSheetMode, string> = { take: 'Take cash', put_back: 'Put back', still_have: 'Still have', add: 'Add to stash' }
+const TITLES: Record<CashSheetMode, string> = { take: 'Take cash', put_back: 'Put back', still_have: 'Recount wallet', add: 'Add to stash' }
 
 export interface CashSheetProps {
   mode: CashSheetMode

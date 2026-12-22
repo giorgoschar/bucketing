@@ -62,7 +62,7 @@ export function WalletCard({ member, index, currency, canWrite, current, onLogIt
       )}
       {acts && (
         <div className="cash-wallet__foot">
-          <button type="button" className="btn btn--sm" disabled={!canWrite} onClick={onStillHave}>Still have</button>
+          <button type="button" className="btn btn--sm" disabled={!canWrite} onClick={onStillHave}>Recount wallet</button>
           {!canWrite && <span className="cash-offline-hint">Connect to change cash</span>}
         </div>
       )}

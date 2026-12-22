@@ -81,7 +81,7 @@ it('Log it: only on your own card, only above 0.005, and it opens the composer w
   const { router } = renderWithProviders(<Cash />)
   await screen.findByRole('article', { name: "Giorgos's wallet" })
   expect(within(card('Maria')).queryByRole('button', { name: 'Log it' })).not.toBeInTheDocument()
-  expect(within(card('Maria')).queryByRole('button', { name: 'Still have' })).not.toBeInTheDocument()
+  expect(within(card('Maria')).queryByRole('button', { name: 'Recount wallet' })).not.toBeInTheDocument()
   fireEvent.click(within(card('Giorgos')).getByRole('button', { name: 'Log it' }))
   expect(router.state.location.pathname).toBe('/new')
   expect(router.state.location.search).toBe('?mode=cash&take=none&amount=45.00')
@@ -93,7 +93,7 @@ it('no Log it at 0.004 not yet logged', async () => {
   renderWithProviders(<Cash />)
   expect(await screen.findByRole('article', { name: "Giorgos's wallet" })).toHaveTextContent('All logged')
   expect(screen.queryByRole('button', { name: 'Log it' })).not.toBeInTheDocument()
-  expect(within(card('Giorgos')).getByRole('button', { name: 'Still have' })).toBeEnabled()
+  expect(within(card('Giorgos')).getByRole('button', { name: 'Recount wallet' })).toBeEnabled()
 })
 
 const MOVES = [
@@ -116,7 +116,7 @@ it('movement rows are worded as in the old list, newest first, with recounts and
   const list = await screen.findByRole('list', { name: 'Movements' })
   const titles = within(list).getAllByRole('listitem').map((li) => li.querySelector('.ui-row__title')?.textContent)
   expect(titles).toEqual([
-    'Still have: €15.00',
+    'Wallet recount: €15.00',
     'Recounted your stash (−€20.00)',
     'Put back into your stash',
     'Took from Maria\'s stash',
@@ -194,7 +194,7 @@ it('offline with a saved copy: the banner, and every write disabled with "Connec
   expect(screen.getAllByText('Connect to change cash').length).toBeGreaterThan(0)
   for (const name of ['Add', 'Take', 'Count']) expect(within(stashCard()).getByRole('button', { name })).toBeDisabled()
   expect(within(card('Giorgos')).getByRole('button', { name: 'Log it' })).toBeDisabled()
-  expect(within(card('Giorgos')).getByRole('button', { name: 'Still have' })).toBeDisabled()
+  expect(within(card('Giorgos')).getByRole('button', { name: 'Recount wallet' })).toBeDisabled()
   expect(screen.getByRole('button', { name: /Took from the bank/ })).toBeDisabled()
 })
 
@@ -271,11 +271,11 @@ it('I5: a past month\'s card has no Log it and no Still have (they write into th
   const mine = await screen.findByRole('article', { name: "Giorgos's wallet" })
   expect(mine).toHaveTextContent('= €45.00 not yet logged')
   expect(within(mine).queryByRole('button', { name: 'Log it' })).not.toBeInTheDocument()
-  expect(within(mine).queryByRole('button', { name: 'Still have' })).not.toBeInTheDocument()
+  expect(within(mine).queryByRole('button', { name: 'Recount wallet' })).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Next month' }))
   const now = await screen.findByRole('article', { name: "Giorgos's wallet" })
   await waitFor(() => expect(within(now).getByRole('button', { name: 'Log it' })).toBeInTheDocument())
-  expect(within(now).getByRole('button', { name: 'Still have' })).toBeInTheDocument()
+  expect(within(now).getByRole('button', { name: 'Recount wallet' })).toBeInTheDocument()
 })
 
 it('M4: the Delete in an open movement sheet disables live when the device goes offline', async () => {
