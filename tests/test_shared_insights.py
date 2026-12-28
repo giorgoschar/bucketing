@@ -480,8 +480,8 @@ def test_person_totals_match_the_me_page(client, db, duo):
 
 
 def test_me_counts_cash_like_the_person_filter(db, duo):
-    """Cash not logged yet and labelled cash outs are in /me's totals, as
-    they are in the Person-filtered insights; the stash never is."""
+    """Labelled cash outs are in /me's totals, as they are in the
+    Person-filtered insights; cash in a wallet or the stash never is."""
     from app.services.cash import add_movement
 
     a, b = duo.user_id, duo.partner_id
@@ -496,7 +496,7 @@ def test_me_counts_cash_like_the_person_filter(db, duo):
     ):
         add_movement(db, duo.household_id, user, kind, D(amount), "EUR", today, cat)
     start = today.replace(day=1)
-    expected = D("250.00")
+    expected = D("215.00")
 
     me = get_person_summary(db, duo.household_id, a, start, today)
     ins = build_insights(db, duo.household_id, InsightFilters(preset="this_month", paid_by=a))
@@ -507,17 +507,7 @@ def test_me_counts_cash_like_the_person_filter(db, duo):
         r["name"]: r["amount"] for r in ins["categories"]
     }
     assert me["trend"][-1]["total"] == ins["trend"][-1]["total"] == expected
-    # The household total includes everyone's cash.
-    assert me["household_total"] == expected + D("30.00")
-
-
-def test_me_page_shows_cash_not_yet_logged(client, db, duo):
-    from app.services.cash import add_movement
-
-    add_movement(db, duo.household_id, duo.user_id, "take", D("45"), "EUR", local_today())
-    page = client.get("/me").text
-    by_category = page.split("share by category", 1)[1]
-    assert "Cash (not yet logged)" in by_category and "45.00" in by_category
+    assert me["household_total"] == expected
 
 
 def test_html_insights_labels_the_filter_person(client, db, duo):

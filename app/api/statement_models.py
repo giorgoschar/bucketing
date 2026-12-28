@@ -65,12 +65,6 @@ class BillChangedOut(BaseModel):
     reason_pct: int | None
 
 
-class CashLeftOut(BaseModel):
-    member_id: str
-    name: str
-    not_yet_logged: Money
-
-
 class CategoryOverOut(BaseModel):
     category_id: str | None
     name: str
@@ -100,7 +94,6 @@ class StatementOut(BaseModel):
     planned: StatementPlannedOut
     budgets_over: list[BudgetOverOut]
     bills_changed: list[BillChangedOut]
-    cash: list[CashLeftOut]
     categories_over: list[CategoryOverOut]
     biggest: list[BiggestOut]
 

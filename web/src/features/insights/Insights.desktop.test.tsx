@@ -87,7 +87,7 @@ it('the categories table lists every category with its amount, share and against
   const table = await screen.findByRole('table', { name: 'Categories' })
   expect(within(table).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Category', 'Amount', 'Share', 'Against usual'])
   const rows = within(table).getAllByRole('row').slice(1)
-  expect(rows).toHaveLength(3) // Groceries, Uncategorised and the cash row: every category, not the top few
+  expect(rows).toHaveLength(2) // Groceries and Uncategorised: every category, not the top few
   await waitFor(() => expect(rows[0]).toHaveTextContent('€62.40 above usual'))
   expect(rows[0]).toHaveTextContent('Groceries')
   expect(rows[0]).toHaveTextContent('€362.40')
@@ -130,7 +130,7 @@ it('F7: the panel lists paused bills when nothing is active, not the empty copy'
 })
 
 it('F2: an empty period still shows the Bills card (phone) and panel (desktop)', async () => {
-  const empty = makeInsights({ total_spent: 0, in_out: { in: 0, out: 0, logged: 0, cash_not_logged: 0, net: 0 }, kpis: { ...makeInsights().kpis, count: 0 } })
+  const empty = makeInsights({ total_spent: 0, in_out: { in: 0, out: 0, net: 0 }, kpis: { ...makeInsights().kpis, count: 0 } })
   fakeApi(routes({ 'GET /api/v1/insights': () => empty }))
   renderWithProviders(<Insights />, { route: '/insights' })
   expect(await screen.findByText('No spending in this period')).toBeInTheDocument()

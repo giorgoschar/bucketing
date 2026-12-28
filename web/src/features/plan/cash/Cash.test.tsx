@@ -41,26 +41,18 @@ it('a stash a hair below zero (−0.004) is not short', async () => {
   expect(stashCard()).not.toHaveTextContent('Balance by the book')
 })
 
-it('wallets: the month stepper, the viewer first, and the sum in words', async () => {
+it('wallets: the month stepper, the viewer first, with what is in your wallet now', async () => {
   fakeApi(cashRoutes())
   renderWithProviders(<Cash />)
   expect(await screen.findByRole('heading', { level: 3, name: 'Oct 2026' })).toBeInTheDocument()
   expect(screen.getByText('Household sees these')).toBeInTheDocument()
   const cards = screen.getAllByRole('article')
   expect(cards.map((c) => c.getAttribute('aria-label'))).toEqual(["Giorgos's wallet", "Maria's wallet"])
-  expect(card('Giorgos')).toHaveTextContent('Took €120.00 − Logged €75.00 = €45.00 not yet logged')
-  expect(card('Maria')).toHaveTextContent('All logged')
-  expect(card('Maria')).not.toHaveTextContent('not yet logged')
-})
-
-it('Took is carried + taken − put back; Logged is logged + outs; a still-have is subtracted as In hand', async () => {
-  const me = walletMember({
-    wallet: wallet({ carried: 10, taken: 130, put_back: 20, still_have: 15, logged: 70, outs: 5, not_yet_logged: 30 }),
-  })
-  fakeApi(cashRoutes({ wallets: cashWallets({ members: [me] }) }))
-  renderWithProviders(<Cash />)
-  expect(await screen.findByRole('article', { name: "Giorgos's wallet" }))
-    .toHaveTextContent('Took €120.00 − In hand €15.00 − Logged €75.00 = €30.00 not yet logged')
+  expect(card('Giorgos')).toHaveTextContent('€45.00in your wallet now')
+  expect(card('Giorgos')).toHaveTextContent('Took€120.00Spent€75.00')
+  // Another member's balance is theirs alone.
+  expect(card('Maria')).toHaveTextContent('Took€60.00Spent€60.00')
+  expect(card('Maria')).not.toHaveTextContent('in your wallet now')
 })
 
 it('the stepper asks for the new month', async () => {
@@ -75,25 +67,30 @@ it('the stepper asks for the new month', async () => {
   })
 })
 
-it('Log it: only on your own card, only above 0.005, and it opens the composer with the amount', async () => {
-  const maria = walletMember({ member_id: 'u2', name: 'Maria', is_me: false, wallet: wallet({ put_back: null, not_yet_logged: 30 }) })
-  fakeApi(cashRoutes({ wallets: cashWallets({ members: [walletMember(), maria] }) }))
-  const { router } = renderWithProviders(<Cash />)
-  await screen.findByRole('article', { name: "Giorgos's wallet" })
-  expect(within(card('Maria')).queryByRole('button', { name: 'Log it' })).not.toBeInTheDocument()
-  expect(within(card('Maria')).queryByRole('button', { name: 'Recount wallet' })).not.toBeInTheDocument()
-  fireEvent.click(within(card('Giorgos')).getByRole('button', { name: 'Log it' }))
-  expect(router.state.location.pathname).toBe('/new')
-  expect(router.state.location.search).toBe('?mode=cash&take=none&amount=45.00')
-})
-
-it('no Log it at 0.004 not yet logged', async () => {
-  const me = walletMember({ wallet: wallet({ not_yet_logged: 0.004 }) })
+it('put backs show on their own, and spent adds the old cash-out entries', async () => {
+  const me = walletMember({ wallet: wallet({ taken: 130, put_back: 20, logged: 70, outs: 5 }) })
   fakeApi(cashRoutes({ wallets: cashWallets({ members: [me] }) }))
   renderWithProviders(<Cash />)
-  expect(await screen.findByRole('article', { name: "Giorgos's wallet" })).toHaveTextContent('All logged')
-  expect(screen.queryByRole('button', { name: 'Log it' })).not.toBeInTheDocument()
+  expect(await screen.findByRole('article', { name: "Giorgos's wallet" })).toHaveTextContent('Took€130.00Put back€20.00Spent€75.00')
+})
+
+it('Recount wallet is only on your own card', async () => {
+  fakeApi(cashRoutes())
+  renderWithProviders(<Cash />)
+  await screen.findByRole('article', { name: "Giorgos's wallet" })
   expect(within(card('Giorgos')).getByRole('button', { name: 'Recount wallet' })).toBeEnabled()
+  expect(within(card('Maria')).queryByRole('button')).not.toBeInTheDocument()
+})
+
+it('a wallet below zero says why; a hair below does not', async () => {
+  const me = walletMember({ wallet: wallet({ balance: -12 }) })
+  const fake = fakeApi(cashRoutes({ wallets: cashWallets({ members: [me] }) }))
+  const { client } = renderWithProviders(<Cash />)
+  expect(await screen.findByText('You logged more cash than you took. Recount to set it right.')).toBeInTheDocument()
+  expect(card('Giorgos')).toHaveTextContent('−€12.00')
+  fake.on('GET /api/v1/cash/wallets', () => cashWallets({ members: [walletMember({ wallet: wallet({ balance: -0.004 }) })] }))
+  await act(() => client.invalidateQueries({ queryKey: ['cash'] }))
+  await waitFor(() => expect(screen.queryByText(/You logged more cash/)).not.toBeInTheDocument())
 })
 
 const MOVES = [
@@ -162,6 +159,14 @@ it('a take that logged an expense warns that the expense stays', async () => {
   expect(await screen.findByRole('dialog', { name: 'Cash entry' })).toHaveTextContent('Delete this take? The expense stays.')
 })
 
+it('a recount that logged an expense warns that the expense stays', async () => {
+  fakeApi(cashRoutes({ movements: [cashMovement({ id: 'r', kind: 'still_have', amount: 15, transaction_id: 't6' })] }))
+  renderWithProviders(<Cash />)
+  const list = await screen.findByRole('list', { name: 'Movements' })
+  fireEvent.click(within(list).getByRole('button', { name: /Wallet recount/ }))
+  expect(await screen.findByRole('dialog', { name: 'Cash entry' })).toHaveTextContent('Delete this recount? The expense stays.')
+})
+
 it('a refused delete shows the server\'s 400 detail inside the sheet, which stays open', async () => {
   const fake = fakeApi(cashRoutes({ movements: MOVES }))
   fake.on('DELETE /api/v1/cash/movements/{movement_id}', () =>
@@ -193,7 +198,6 @@ it('offline with a saved copy: the banner, and every write disabled with "Connec
   expect(await screen.findByText('Offline · showing saved cash')).toBeInTheDocument()
   expect(screen.getAllByText('Connect to change cash').length).toBeGreaterThan(0)
   for (const name of ['Add', 'Take', 'Count']) expect(within(stashCard()).getByRole('button', { name })).toBeDisabled()
-  expect(within(card('Giorgos')).getByRole('button', { name: 'Log it' })).toBeDisabled()
   expect(within(card('Giorgos')).getByRole('button', { name: 'Recount wallet' })).toBeDisabled()
   expect(screen.getByRole('button', { name: /Took from the bank/ })).toBeDisabled()
 })
@@ -265,17 +269,14 @@ it('M5: online, a failed refresh says so (not "Offline") and writes stay enabled
   expect(within(stashCard()).getByRole('button', { name: 'Take' })).toBeEnabled()
 })
 
-it('I5: a past month\'s card has no Log it and no Still have (they write into this month)', async () => {
+it('I5: a past month\'s card has no Recount (it writes into this month)', async () => {
   fakeApi(cashRoutes({ wallets: cashWallets({ month: '2026-09' }) }))
   renderWithProviders(<Cash />, { route: '/plan?view=cash&month=2026-09' })
   const mine = await screen.findByRole('article', { name: "Giorgos's wallet" })
-  expect(mine).toHaveTextContent('= €45.00 not yet logged')
-  expect(within(mine).queryByRole('button', { name: 'Log it' })).not.toBeInTheDocument()
   expect(within(mine).queryByRole('button', { name: 'Recount wallet' })).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Next month' }))
   const now = await screen.findByRole('article', { name: "Giorgos's wallet" })
-  await waitFor(() => expect(within(now).getByRole('button', { name: 'Log it' })).toBeInTheDocument())
-  expect(within(now).getByRole('button', { name: 'Recount wallet' })).toBeInTheDocument()
+  await waitFor(() => expect(within(now).getByRole('button', { name: 'Recount wallet' })).toBeInTheDocument())
 })
 
 it('M4: the Delete in an open movement sheet disables live when the device goes offline', async () => {

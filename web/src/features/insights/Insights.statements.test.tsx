@@ -43,7 +43,7 @@ it('the Statements card is on the Insights screen, after the Bills card', () => 
 it('and in an empty period too', () => {
   const base = makeInsights()
   hooks.useInsights.mockReturnValue(query(makeInsights({
-    total_spent: 0, in_out: { in: 0, out: 0, logged: 0, cash_not_logged: 0, net: 0 }, kpis: { ...base.kpis, count: 0 },
+    total_spent: 0, in_out: { in: 0, out: 0, net: 0 }, kpis: { ...base.kpis, count: 0 },
   })))
   const { container } = renderIt('/insights')
   expect(container.querySelector('[data-widget="empty"]')).not.toBeNull()

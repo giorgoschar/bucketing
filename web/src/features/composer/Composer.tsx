@@ -31,7 +31,7 @@ export function Composer() {
   if (from) return <EditLoader key={`copy:${from}`} id={from} copy data={data} defaults={defaults} dk={dk} />
   return (
     <NewComposer data={data} defaults={defaults} cash={params.get('mode') === 'cash'}
-      amount={params.get('amount')} take={params.get('take')} dk={dk} />
+      amount={params.get('amount')} dk={dk} />
   )
 }
 
@@ -39,15 +39,15 @@ export function ComposerSkeleton() {
   return <div className="composer composer--loading" aria-busy="true" aria-label="Loading" />
 }
 
-interface NewProps { data: ComposerData; defaults: DefaultsRecord; cash: boolean; amount: string | null; take: string | null; dk: string }
+interface NewProps { data: ComposerData; defaults: DefaultsRecord; cash: boolean; amount: string | null; dk: string }
 
-function NewComposer({ data, defaults, cash, amount, take, dk }: NewProps) {
+function NewComposer({ data, defaults, cash, amount, dk }: NewProps) {
   // One client_id per composer mount (spec §5.1).
   const [initial] = useState(() =>
     initialNew({
       defaults, buckets: data.buckets, categories: data.categories, memberIds: data.members.map((m) => m.user_id),
       meId: data.meId, householdCurrency: data.householdCurrency, type: 'expense', today: todayLocal(),
-      clientId: crypto.randomUUID(), cash, amount, take,
+      clientId: crypto.randomUUID(), cash, amount,
     }),
   )
   return <ComposerForm initial={initial} data={data} defaults={defaults} draftKey={dk} />

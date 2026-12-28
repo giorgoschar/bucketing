@@ -56,12 +56,14 @@ export function useComposerData(): ComposerData {
   }
 }
 
-/** The signed-in user's wallet in cents; null when never loaded. Mount only where cash is in play. */
-export function useStash(): number | null {
+/** The signed-in user's stash and wallet in cents; null when never loaded. Mount only where cash is in play. */
+export function useCashBalances(): { stash: number | null; wallet: number | null } {
   const q = useCachedQuery(keys.cashStash(), async (signal) =>
     (await unwrap(api.GET('/api/v1/cash/movements', { params: { query: { limit: 1 } }, signal }))) as CashMovements,
   )
-  return q.data ? Math.round(Number(q.data.stash) * 100) : null
+  // A copy saved on the device before the wallet had a balance lacks it.
+  const cents = (v: number | undefined) => (v === undefined ? null : Math.round(Number(v) * 100))
+  return { stash: cents(q.data?.stash), wallet: cents(q.data?.wallet) }
 }
 
 /** The stored transaction for edit and copy; a 404 is cached as null ("This entry no longer exists"). */

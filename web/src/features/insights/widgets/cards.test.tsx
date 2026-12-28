@@ -19,20 +19,16 @@ const wrap = (ui: ReactNode) => render(
 )
 
 describe('Where it went', () => {
-  it('opens a category, opens Uncategorised, and leaves cash not logged untappable', () => {
+  it('opens a category and opens Uncategorised', () => {
     wrap(<WhereItWent {...ctx} lens="m" />)
-    expect(screen.getByText('not logged')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Cash \(not yet logged\)/ })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: /Uncategorised/ }))
     expect(screen.getByTestId('at')).toHaveTextContent('/insights/category/uncategorised?p=this_month&lens=m')
   })
 
-  it('shows the top 8 categories and still the cash row', () => {
+  it('shows the top 8 categories', () => {
     const many = Array.from({ length: 10 }, (_, i) => ({ category_id: `c${i}`, name: `Cat ${i}`, icon: '•', color: '#000', amount: 100 - i, pct: 5 }))
-    const cash = { category_id: '__cash_not_logged__', name: 'Cash (not yet logged)', icon: '💵', color: '#aaa', amount: 1, pct: 1 }
-    wrap(<WhereItWent {...ctx} data={makeInsights({ categories: [...many, cash] })} />)
+    wrap(<WhereItWent {...ctx} data={makeInsights({ categories: many })} />)
     expect(screen.getAllByRole('button')).toHaveLength(8)
-    expect(screen.getByText('Cash (not yet logged)')).toBeInTheDocument()
   })
 })
 
@@ -91,10 +87,9 @@ describe('cards', () => {
     expect(screen.getByText('€420.00')).toBeInTheDocument()
   })
 
-  it('How you paid leaves out cash not logged and says so', () => {
+  it('How you paid counts every logged cash expense', () => {
     wrap(<HowYouPaid {...ctx} />)
-    expect(screen.getByRole('img', { name: 'How you paid: Card €1,100.00, Cash €139.60' })).toBeInTheDocument()
-    expect(screen.getByText('Leaves out the €45.00 cash not logged yet')).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'How you paid: Card €1,100.00, Cash €184.60' })).toBeInTheDocument()
   })
 
   it('Budgets says "over" in words and links to Plan', () => {

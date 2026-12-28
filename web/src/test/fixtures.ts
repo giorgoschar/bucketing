@@ -123,16 +123,16 @@ export function readRoutes(): Routes {
 
 // ---- Plan › Cash (cash spec §3.2/§3.3).
 
-/** Giorgos (u1, the viewer) took €120 and logged €75: €45 not yet logged. */
+/** Giorgos (u1, the viewer) took €120 and spent €75: €45 in the wallet. */
 export function wallet(over: Partial<WalletOut> = {}): WalletOut {
   return {
-    carried: 0, taken: 120, put_back: 0, still_have: null, spent: 120, logged: 75, outs: 0, not_yet_logged: 45, logged_cross_month: 0, over_logged: 0, ...over,
+    balance: 45, taken: 120, put_back: 0, logged: 75, outs: 0, ...over,
   }
 }
 export function walletMember(over: Partial<CashWalletMemberOut> = {}): CashWalletMemberOut {
   return { member_id: 'u1', name: 'Giorgos', is_me: true, wallet: wallet(), ...over }
 }
-/** October 2026: stash €380; Giorgos €45 not logged, Maria all logged. */
+/** October 2026: stash €380; Giorgos has €45 in the wallet, Maria's balance is hers alone. */
 export function cashWallets(over: Partial<CashWalletsOut> = {}): CashWalletsOut {
   return {
     month: '2026-10',
@@ -141,7 +141,7 @@ export function cashWallets(over: Partial<CashWalletsOut> = {}): CashWalletsOut 
       walletMember(),
       walletMember({
         member_id: 'u2', name: 'Maria', is_me: false,
-        wallet: wallet({ taken: 60, put_back: null, spent: 60, logged: 60, not_yet_logged: 0 }),
+        wallet: wallet({ balance: null, taken: 60, put_back: null, logged: 60 }),
       }),
     ],
     ...over,
@@ -159,7 +159,7 @@ export function cashRoutes(
   const wallets = o.wallets ?? cashWallets()
   return {
     'GET /api/v1/cash/wallets': () => wallets,
-    'GET /api/v1/cash/movements': () => ({ items: o.movements ?? [], stash: wallets.stash }),
+    'GET /api/v1/cash/movements': () => ({ items: o.movements ?? [], stash: wallets.stash, wallet: wallets.members.find((m) => m.is_me)?.wallet.balance ?? 0 }),
     'POST /api/v1/cash/movements': () => Response.json(cashMovement({ id: 'new' }), { status: 201 }),
     'DELETE /api/v1/cash/movements/{movement_id}': () => null,
   }

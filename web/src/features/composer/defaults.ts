@@ -74,8 +74,6 @@ export interface NewCtx {
   cash: boolean
   /** ?amount=: a positive decimal pre-fills the keypad; anything else is ignored (cash spec §4.5). */
   amount?: string | null
-  /** ?take=none with ?mode=cash: cash method, "Not tracked" (the cash already left the wallet). */
-  take?: string | null
 }
 
 /** "12.50" → "12.50", "45.00" → "45"; null unless a positive amount the keypad could have typed. */
@@ -99,8 +97,7 @@ export function initialNew(c: NewCtx): ComposerState {
   const amount = keypadAmount(c.amount)
   const typed = amount === null ? s : { ...s, amount }
   if (!c.cash || c.type !== 'expense') return typed
-  const cash = reduce(typed, { type: 'setCashMode', on: true, meId: c.meId, defaultMethod: s.method })
-  return c.take === 'none' ? reduce(cash, { type: 'setTookFrom', value: 'none' }) : cash
+  return reduce(typed, { type: 'setCashMode', on: true, meId: c.meId, defaultMethod: s.method })
 }
 
 export interface LearnCtx { householdCurrency: string; fuelCategoryId: string | null }

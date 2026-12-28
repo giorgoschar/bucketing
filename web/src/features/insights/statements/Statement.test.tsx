@@ -37,10 +37,6 @@ const FULL = statement({
     item_id: 'i1', name: 'Electricity', entry_id: 'e9', due_date: '2026-09-14', amount: 84, usual: 61, basis: 'last_year',
     direction: 'up', pct: 38, reason: null, reason_pct: null,
   }],
-  cash: [
-    { member_id: 'u1', name: 'Giorgos', not_yet_logged: 45 },
-    { member_id: 'u2', name: 'Maria', not_yet_logged: 12.5 },
-  ],
   categories_over: [{ category_id: 'c1', name: 'Eating out', icon: '🍽', amount: 370, usual: 240 }],
   biggest: [{ transaction_id: 't1', date: '2026-09-03', label: 'IKEA', category: 'Home', amount: 420 }],
 })
@@ -79,7 +75,7 @@ it('the page reads the same every time: one h1, seven h2 in order', async () => 
   await screen.findByText('Review by 5 October · 3 days left')
   expect(screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent)).toEqual(['September 2026'])
   expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
-    'In, out and net', 'Planned vs actual', 'Budgets that ran over', 'Bills that changed', 'Cash not logged',
+    'In, out and net', 'Planned vs actual', 'Budgets that ran over', 'Bills that changed',
     'Categories above usual', 'Biggest expenses',
   ])
 })
@@ -159,21 +155,6 @@ it('4. a changed bill: the Phase A sentence and a link to its history; empty say
   expect((await section('Bills that changed')).getByText('No bill changed much.')).toBeInTheDocument()
 })
 
-it('5. cash: one row per member, Log it only on your own row; empty says so', async () => {
-  const { unmount } = open(FULL)
-  const s = await section('Cash not logged')
-  expect(s.getByText('Giorgos')).toBeInTheDocument()
-  expect(s.getByText('€45.00')).toBeInTheDocument()
-  expect(s.queryByText('not logged yet')).toBeNull()
-  expect(s.getByText('€12.50')).toBeInTheDocument()
-  const log = s.getAllByRole('link', { name: 'Log it' })
-  expect(log).toHaveLength(1)
-  expect(log[0]).toHaveAttribute('href', '/new?mode=cash&take=none&amount=45.00')
-  unmount()
-  open(statement())
-  expect((await section('Cash not logged')).getByText('All cash is logged.')).toBeInTheDocument()
-})
-
 it('6. a category above usual opens its screen for that month; empty says so', async () => {
   const { unmount } = open(FULL)
   const s = await section('Categories above usual')
@@ -205,7 +186,7 @@ it('a month with no data at all opens with zeros and the quiet lines, not an err
   }))
   const s = await section('In, out and net')
   expect(s.getAllByText('€0.00')).toHaveLength(3)
-  for (const line of ['Everything planned was done or skipped.', 'No budget ran over.', 'No bill changed much.', 'All cash is logged.',
+  for (const line of ['Everything planned was done or skipped.', 'No budget ran over.', 'No bill changed much.',
     'Nothing above its usual.', 'No expenses this month.']) expect(screen.getByText(line)).toBeInTheDocument()
 })
 

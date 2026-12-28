@@ -1,5 +1,15 @@
 # Plan › Cash: design
 
+> **Superseded in part (2026-12-28).** The wallet now has a balance, and only logged expenses count as spending:
+>
+> - Taking cash (stash or bank) fills the wallet. It is not spending.
+> - A cash expense comes out of the wallet, or straight out of the stash when "My stash" is picked.
+> - A wallet recount sets the balance. What is missing is logged as one expense, in the bucket and category picked.
+> - "Not yet logged" is gone everywhere: the wallet card, Home, Insights and the monthly statement. So are "Log it" and "Not tracked".
+>
+> This replaces the wallet rules in §2 and §3.2, and §4.3 (recount), §4.5 and §4.6. The rules are in the
+> `app/services/cash.py` docstring.
+
 Approved by the user on 2026-10-08 (chat), together with these decisions:
 
 - Year folds into Month.

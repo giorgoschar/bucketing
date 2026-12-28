@@ -99,7 +99,7 @@ export function homeCents(s: ComposerState, householdCurrency: string): number |
   return rate === null ? null : convertCents(cents, rate)
 }
 
-export type Problem = 'amount' | 'bucket' | 'date' | 'rate' | 'fuel' | 'split' | 'wallet' | 'payer'
+export type Problem = 'amount' | 'bucket' | 'date' | 'rate' | 'fuel' | 'split' | 'stash' | 'payer'
 export interface ValidateCtx extends ModelCtx { today: string; stashCents: number | null; meId: string }
 export interface Validation { ok: boolean; problems: Partial<Record<Problem, string>> }
 
@@ -122,12 +122,12 @@ export function validate(s: ComposerState, c: ValidateCtx): Validation {
   if (tookCash(s) && s.paidBy !== c.meId) p.payer = 'Cash taken must be paid by you'
   if (tookCash(s) && s.tookFrom === 'stash' && c.stashCents !== null) {
     const home = homeCents(s, c.householdCurrency)
-    if (home !== null && home > c.stashCents) p.wallet = `Your wallet has ${formatCents(c.stashCents, c.householdCurrency)}`
+    if (home !== null && home > c.stashCents) p.stash = `Your stash has ${formatCents(c.stashCents, c.householdCurrency)}`
   }
   return { ok: Object.keys(p).length === 0, problems: p }
 }
 
-const HINT_ORDER: Problem[] = ['bucket', 'rate', 'date', 'split', 'wallet', 'payer', 'fuel']
+const HINT_ORDER: Problem[] = ['bucket', 'rate', 'date', 'split', 'stash', 'payer', 'fuel']
 
 /** The reason shown above the keypad when Save is disabled (an empty amount needs no words). */
 export const firstProblem = (p: Validation['problems']): string | null =>

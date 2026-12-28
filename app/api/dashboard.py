@@ -56,9 +56,7 @@ def dashboard_summary(
     return {
         "year": y,
         "month": m,
-        # Includes cash not logged yet (see app.services.cash).
         "total_spent": summary["total_spent"],
-        "cash_not_logged": summary["cash_not_logged"],
         "income_total": income,
         # In / Out / Net for the month, as on the dashboard and Insights.
         "in_out": in_out(income, summary),

@@ -26,6 +26,7 @@ from app.api_auth import require_api_auth
 from app.core.database import get_db
 from app.core.money import quantize
 from app.models import (
+    CashKind,
     CashMovement,
     Category,
     PayerMode,
@@ -126,7 +127,9 @@ def _takes(db: Session, ids: list[str]) -> set[str]:
     return {
         i
         for (i,) in db.query(CashMovement.transaction_id).filter(
-            CashMovement.transaction_id.in_(ids), CashMovement.active()
+            CashMovement.transaction_id.in_(ids),
+            CashMovement.kind == CashKind.take.value,
+            CashMovement.active(),
         )
     }
 

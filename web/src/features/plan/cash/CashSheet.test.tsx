@@ -113,33 +113,49 @@ it('Put back', async () => {
   expect(posts(api)[0].body).toEqual({ client_id: anId, kind: 'put_back', amount: '12.50', movement_date: '2026-10-07', note: null })
 })
 
-it('Still have 0 is saved, with the not-yet-logged before → after', async () => {
-  const api = fakeApi({ ...readRoutes(), ...cashRoutes() })
+async function openRecount(over: Parameters<typeof wallet>[0] = {}) {
+  const api = fakeApi({ ...readRoutes(), ...cashRoutes({ wallets: cashWallets({ members: [walletMember({ wallet: wallet(over) })] }) }) })
   renderWithProviders(<Cash />)
   const mine = await screen.findByRole('article', { name: "Giorgos's wallet" })
   fireEvent.click(within(mine).getByRole('button', { name: 'Recount wallet' }))
-  const sheet = await screen.findByRole('dialog', { name: 'Recount wallet' })
+  return { api, sheet: await screen.findByRole('dialog', { name: 'Recount wallet' }) }
+}
+
+it('a recount that comes up short logs what is missing, in the bucket and category picked', async () => {
+  const { api, sheet } = await openRecount()
   expect(sheet).toHaveTextContent('How much cash is in your wallet right now?')
+  expect(within(sheet).getByTestId('recount-preview')).toHaveTextContent('Should be €45.00')
+  expect(within(sheet).queryByRole('switch')).not.toBeInTheDocument()
   type(sheet, 'Amount', '15')
-  expect(within(sheet).getByTestId('still-preview')).toHaveTextContent('Not yet logged €45.00 → €30.00')
+  expect(within(sheet).getByTestId('recount-preview')).toHaveTextContent('Should be €45.00 · €30.00 missing')
+  expect(within(sheet).getByRole('switch', { name: 'Log the missing €30.00' })).toBeChecked()
+  fireEvent.change(within(sheet).getByLabelText('Category'), { target: { value: 'c1' } })
+  fireEvent.click(within(sheet).getByRole('button', { name: 'Save €15.00 and log €30.00' }))
+  await waitFor(() => expect(posts(api)).toHaveLength(1))
+  expect(posts(api)[0].body).toEqual({
+    client_id: anId, kind: 'still_have', amount: '15.00', movement_date: '2026-10-07', note: null,
+    spend_bucket_id: 'b1', category_id: 'c1',
+  })
+})
+
+it('an empty wallet can be saved with only the balance changed', async () => {
+  const { api, sheet } = await openRecount()
   type(sheet, 'Amount', '0')
-  expect(within(sheet).getByTestId('still-preview')).toHaveTextContent('Not yet logged €45.00 → €45.00')
-  fireEvent.click(within(sheet).getByRole('button', { name: 'Save €0.00 in hand' }))
+  fireEvent.click(within(sheet).getByRole('switch', { name: 'Log the missing €45.00' }))
+  expect(within(sheet).queryByLabelText('Bucket')).not.toBeInTheDocument()
+  fireEvent.click(within(sheet).getByRole('button', { name: 'Save €0.00' }))
   await waitFor(() => expect(posts(api)).toHaveLength(1))
   expect(posts(api)[0].body).toEqual({ client_id: anId, kind: 'still_have', amount: '0.00', movement_date: '2026-10-07', note: null })
 })
 
-it('Still have counts from the still-have already entered, floored at 0', async () => {
-  const me = walletMember({ wallet: wallet({ still_have: 15, not_yet_logged: 30 }) })
-  fakeApi({ ...readRoutes(), ...cashRoutes({ wallets: cashWallets({ members: [me] }) }) })
-  renderWithProviders(<Cash />)
-  const mine = await screen.findByRole('article', { name: "Giorgos's wallet" })
-  fireEvent.click(within(mine).getByRole('button', { name: 'Recount wallet' }))
-  const sheet = await screen.findByRole('dialog', { name: 'Recount wallet' })
-  type(sheet, 'Amount', '20')
-  expect(within(sheet).getByTestId('still-preview')).toHaveTextContent('Not yet logged €30.00 → €25.00')
-  type(sheet, 'Amount', '100')
-  expect(within(sheet).getByTestId('still-preview')).toHaveTextContent('Not yet logged €30.00 → €0.00')
+it.each([['45', 'it matches'], ['50', '€5.00 more than expected']])('a recount of %s logs nothing: %s', async (amount, says) => {
+  const { api, sheet } = await openRecount()
+  type(sheet, 'Amount', amount)
+  expect(within(sheet).getByTestId('recount-preview')).toHaveTextContent(says)
+  expect(within(sheet).queryByRole('switch')).not.toBeInTheDocument()
+  fireEvent.click(within(sheet).getByRole('button', { name: `Save €${amount}.00` }))
+  await waitFor(() => expect(posts(api)).toHaveLength(1))
+  expect(posts(api)[0].body).not.toHaveProperty('spend_bucket_id')
 })
 
 it('a blank or malformed amount cannot be saved', async () => {
@@ -222,8 +238,8 @@ it('on the current month, the Take sheet still offers Put back and Still have', 
   expect(modes.getAllByRole('button').map((b) => b.textContent)).toEqual(['Take', 'Put back', 'Recount wallet'])
 })
 
-// Final review m4: the Still have preview assumes today, so its date is today and read-only.
-it('Still have is dated today, read-only, even after another mode picked an earlier date', async () => {
+// Final review m4: the recount preview assumes today, so its date is today and read-only.
+it('A recount is dated today, read-only, even after another mode picked an earlier date', async () => {
   const { api, sheet } = await open('Take')
   type(sheet, 'Date', '2026-10-02')
   fireEvent.click(within(sheet).getByRole('button', { name: 'Recount wallet' }))
@@ -231,24 +247,7 @@ it('Still have is dated today, read-only, even after another mode picked an earl
   expect(date).toHaveAttribute('readonly')
   expect(date).toHaveValue('2026-10-07')
   type(sheet, 'Amount', '15')
-  fireEvent.click(within(sheet).getByRole('button', { name: 'Save €15.00 in hand' }))
+  fireEvent.click(within(sheet).getByRole('button', { name: 'Save €15.00 and log €30.00' }))
   await waitFor(() => expect(posts(api)).toHaveLength(1))
   expect(posts(api)[0].body).toMatchObject({ kind: 'still_have', movement_date: '2026-10-07' })
-})
-
-it('Still have with "The rest was spent" sends the bucket and category, and says "and log the rest"', async () => {
-  const api = fakeApi({ ...readRoutes(), ...cashRoutes() })
-  renderWithProviders(<Cash />)
-  const mine = await screen.findByRole('article', { name: "Giorgos's wallet" })
-  fireEvent.click(within(mine).getByRole('button', { name: 'Recount wallet' }))
-  const sheet = await screen.findByRole('dialog', { name: 'Recount wallet' })
-  type(sheet, 'Amount', '15')
-  fireEvent.click(within(sheet).getByRole('switch', { name: 'The rest was spent' }))
-  fireEvent.change(within(sheet).getByLabelText('Category'), { target: { value: 'c1' } })
-  fireEvent.click(within(sheet).getByRole('button', { name: 'Save €15.00 in hand and log the rest' }))
-  await waitFor(() => expect(posts(api)).toHaveLength(1))
-  expect(posts(api)[0].body).toEqual({
-    client_id: anId, kind: 'still_have', amount: '15.00', movement_date: '2026-10-07', note: null,
-    spend_bucket_id: 'b1', category_id: 'c1',
-  })
 })

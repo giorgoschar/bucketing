@@ -77,13 +77,13 @@ it('does not hold back "All clear" while the list loads', async () => {
   expect(await screen.findByText('All clear')).toBeInTheDocument()
 })
 
-it('comes before the amount, cash and bill rows (pure order)', () => {
+it('comes before the amount and bill rows (pure order)', () => {
   const order = buildAttention({
-    today: '2026-10-02', failed: [], cashNotLogged: 12, review,
+    today: '2026-10-02', failed: [], review,
     bills: [billRow({ change: change() })],
     upcoming: [day('2026-10-04', [entry({ item_id: 'i2', estimated: true })], 0)],
   }).map((i) => i.kind)
-  expect(order).toEqual(['monthReview', 'missingAmount', 'cash', 'billChange'])
+  expect(order).toEqual(['monthReview', 'missingAmount', 'billChange'])
   expect(buildAttention({ today: '2026-10-02', failed: [], review: null }).map((i) => i.kind)).toEqual([])
   expect(buildAttention({ today: '2026-10-02', failed: [] }).map((i) => i.kind)).toEqual([])
 })

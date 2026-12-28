@@ -9,7 +9,7 @@ import { eur, eurWhole, monthEnd } from '../format'
 import { useCategoriesVsUsual, usePlanMonth } from '../hooks'
 import { HOUSEHOLD, insightsSearch } from '../lens'
 import { singleMonth } from '../overview'
-import { CASH_NOT_LOGGED, UNCATEGORISED } from '../types'
+import { UNCATEGORISED } from '../types'
 import { BillRowLink } from '../bills/BillRowLink'
 import { BILLS_SCOPE_NOTE } from '../bills/format'
 import { useBills } from '../bills/hooks'
@@ -53,17 +53,14 @@ export function InOut({ data, lens, members }: Pick<WidgetCtx, 'data' | 'lens' |
   )
 }
 
-/** Top 8 categories to scale, plus the hatched cash row; each category opens its drill-down. */
+/** Top 8 categories to scale; each category opens its drill-down. */
 export function WhereItWent({ data, period, lens }: WidgetCtx) {
   const navigate = useNavigate()
-  const cats = data.categories.filter((c) => c.category_id !== CASH_NOT_LOGGED).slice(0, 8)
-  const cash = data.categories.find((c) => c.category_id === CASH_NOT_LOGGED)
-  const rows = [...cats, ...(cash ? [cash] : [])].map((c) => ({
+  const rows = data.categories.slice(0, 8).map((c) => ({
     id: c.category_id === null ? UNCATEGORISED : c.category_id,
     label: c.name,
     icon: c.icon,
     value: c.amount,
-    hatched: c.category_id === CASH_NOT_LOGGED,
   }))
   return (
     <Card title="Where it went">
@@ -177,11 +174,10 @@ export function Biggest({ data }: WidgetCtx) {
   )
 }
 
-/** One stacked bar plus the list underneath (its text equivalent); unlogged cash is left out of Cash. */
+/** One stacked bar plus the list underneath (its text equivalent). */
 export function HowYouPaid({ data }: WidgetCtx) {
-  const notLogged = data.in_out.cash_not_logged
   const segments = data.by_method
-    .map((m, i) => ({ id: m.method, label: m.label, color: i, value: m.method === 'cash' ? Math.max(0, m.amount - notLogged) : m.amount }))
+    .map((m, i) => ({ id: m.method, label: m.label, color: i, value: m.amount }))
     .filter((s) => s.value > 0)
   const total = sum(segments.map((s) => s.value))
   return (
@@ -197,7 +193,6 @@ export function HowYouPaid({ data }: WidgetCtx) {
           </li>
         ))}
       </ul>
-      {notLogged > 0 && <p className="insights__foot">Leaves out the {eur(notLogged)} cash not logged yet</p>}
     </Card>
   )
 }

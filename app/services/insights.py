@@ -1,26 +1,24 @@
 """
 Insights: flexible date ranges, breakdowns, trends and KPIs.
 
-Cash that was taken into a wallet but not logged yet counts as spending too
-(see app.services.cash): it shows as a "Cash (not yet logged)"
-pseudo-category, and labelled legacy cash ``out`` movements count under their
-category. Which widgets include it:
+Cash in a wallet is not spending until it is logged (see app.services.cash),
+but labelled legacy cash ``out`` movements are, under their category. Which
+widgets include them:
 
 * totals, KPIs, the category breakdown, the 6-month and category trends: yes;
 * the forecast: yes, always the whole household's (it ignores filters);
 * the payment-method breakdown: yes, as cash;
-* the bucket breakdown and budget status: no, that cash has no bucket
+* the bucket breakdown and budget status: no, they have no bucket
   (and a bucket filter leaves it out of every widget);
 * who paid: no, it describes logged expenses only;
 * the Fuel card: no, it is about litres (:func:`get_insights_fuel`).
 
-Household views include every member's wallet, a Person filter that person's
-(:func:`app.services.cash.cash_scope`); it is household-visible, unlike the
-stash it may have come from.
+Household views include every member's, a Person filter that person's
+(:func:`app.services.cash.cash_scope`).
 
 Income needs no bucket: bucket-less income always counts, bucketed income
 only while its bucket tracks income. In / Out / Net (:func:`in_out`) sets it
-against Out = logged expenses + the not-yet-logged cash above.
+against Out = logged expenses + those cash outs.
 """
 
 from collections import defaultdict
@@ -51,8 +49,6 @@ from app.models import (
     User,
 )
 from app.services.cash import (
-    NOT_LOGGED_CASH,
-    NOT_LOGGED_CASH_LABEL,
     CashSpend,
     cash_scope,
     cash_spending,
@@ -88,10 +84,7 @@ def make_cash_lookup(
     category_ids: list | None = None,
 ) -> CashLookup | None:
     """A memoised ``cash_for(start, end)`` for one filter set, or None when
-    cash cannot apply (a bucket filter: not-yet-logged cash has no bucket).
-
-    A category filter keeps the labelled outs in those categories and drops
-    not-yet-logged cash, which has no category.
+    cash outs cannot apply (a bucket filter: they have no bucket).
     """
     if bucket_type or bucket_ids:
         return None
@@ -106,7 +99,6 @@ def make_cash_lookup(
                 start,
                 end,
                 scope,
-                include_not_logged=not category_ids,
                 category_ids=category_ids,
             )
         return cache[(start, end)]
@@ -115,8 +107,6 @@ def make_cash_lookup(
 
 
 def _category_label(cid, cats: dict) -> dict:
-    if cid == NOT_LOGGED_CASH:
-        return NOT_LOGGED_CASH_LABEL
     cat = cats.get(cid) if cid else None
     return {
         "name": cat.name if cat else "Uncategorised",
@@ -163,17 +153,13 @@ def in_out(income: Decimal, summary: dict) -> dict:
     """Money in vs money out for one period, rough by design.
 
     ``summary`` is a :func:`get_insights_summary` result built with the cash
-    lookup, so Out is logged expenses (labelled cash outs included) plus the
-    cash not logged yet. Insights and the dashboard both show this, so they
-    agree.
+    lookup, so Out is logged expenses plus labelled cash outs. Insights and
+    the dashboard both show this, so they agree.
     """
     out = summary["total_spent"]
-    not_logged = summary["cash_not_logged"]
     return {
         "in": quantize(income),
         "out": quantize(out),
-        "logged": quantize(out - not_logged),
-        "cash_not_logged": quantize(not_logged),
         "net": quantize(income - out),
     }
 
@@ -193,7 +179,7 @@ def monthly_in_out(
     (``paid_by``: their income received and their share of spending, as
     elsewhere). Each month is built exactly like :func:`in_out`: In from
     :func:`get_insights_income`, Out from :func:`get_insights_summary` with
-    the not-yet-logged cash, over the same window, so the current month
+    the cash outs, over the same window, so the current month
     (clipped to today, like ``this_month``) equals ``in_out`` for this month.
     """
     today = today or local_today()
@@ -233,9 +219,8 @@ def in_out_by_month(db: Session, household_id: str, first: date, last: date) -> 
 
     Each month equals what :func:`in_out` gives for that whole month: In from
     the same income rule as :func:`get_insights_income`, Out the logged
-    expenses plus the not-yet-logged cash and labelled outs of every member
-    (:func:`app.services.cash.cash_spending`; a month's cash figure does not
-    depend on the window it is asked for). Household-wide, no filters.
+    expenses plus the labelled outs of every member
+    (:func:`app.services.cash.cash_spending`). Household-wide, no filters.
     """
     start, end = date(first.year, first.month, 1), _month_range(last.year, last.month)[1]
     spent = _sum_expenses_by(db, household_id, start, end, group_by="month")
@@ -249,18 +234,12 @@ def in_out_by_month(db: Session, household_id: str, first: date, last: date) -> 
     for d, total in rows:
         income[(d.year, d.month)] += to_decimal(total or 0)
     cash = cash_spending(db, household_id, start, end, cash_scope(db, household_id, None))
-    not_logged: dict = defaultdict(dict)
-    for key, amount in cash.not_logged.items():
-        not_logged[key][key] = amount
-    outs: dict = defaultdict(list)
-    for item in cash.outs:
-        outs[(item[0].year, item[0].month)].append(item)
+    outs = cash.by_month()
     result = {}
     y, m = start.year, start.month
     while (y, m) <= (end.year, end.month):
-        month_cash = CashSpend(not_logged=not_logged.get((y, m), {}), outs=outs.get((y, m), []))
         inc = quantize(income.get((y, m), ZERO))
-        out = quantize(spent.get((y, m), ZERO) + month_cash.total)
+        out = quantize(spent.get((y, m), ZERO) + outs.get((y, m), ZERO))
         result[(y, m)] = {"in": inc, "out": out, "net": quantize(inc - out)}
         y, m = (y + 1, 1) if m == 12 else (y, m + 1)
     return result
@@ -706,9 +685,8 @@ def get_insights_summary(
 ) -> dict:
     """Unified summary: total expenses + paid-by breakdown for any date range + filters.
 
-    ``total_spent`` includes cash spending from ``cash_for`` (not-yet-logged
-    cash plus labelled cash outs); ``logged_total`` is the expenses alone and
-    ``cash_not_logged`` / ``cash_outs`` the two cash parts. Who paid describes
+    ``total_spent`` includes cash spending from ``cash_for`` (labelled cash
+    outs, ``cash_outs``); ``logged_total`` is the expenses alone. Who paid describes
     the logged expenses only.
 
     ``total_spent`` honours the Person filter (that person's share), while
@@ -794,8 +772,7 @@ def get_insights_summary(
     return {
         "total_spent": quantize(total_spent + cash.total),
         "logged_total": quantize(total_spent),
-        "cash_not_logged": cash.not_logged_total,
-        "cash_outs": cash.outs_total,
+        "cash_outs": cash.total,
         "gross_total": quantize(gross_total),
         "paid_by": paid_by_detail,
         "period_start": start,
@@ -912,8 +889,7 @@ def get_insights_category_breakdown(
 ) -> list[dict]:
     """Top spending categories filtered by all insight dimensions.
 
-    Labelled cash outs join their category; not-yet-logged cash is its own
-    "Cash (not yet logged)" row.
+    Labelled cash outs join their category.
     """
     if paid_by:
         split_members = _split_members(db, household_id, split_members)
@@ -936,18 +912,18 @@ def get_insights_category_breakdown(
         if amount:
             totals[t.category_id] += amount
     if cash_for:
-        for cid, amount in cash_for(start, end).by_category(NOT_LOGGED_CASH).items():
+        for cid, amount in cash_for(start, end).by_category().items():
             totals[cid] += amount
 
     grand = sum(totals.values()) or 1
-    cat_ids = [cid for cid in totals if cid is not None and cid != NOT_LOGGED_CASH]
+    cat_ids = [cid for cid in totals if cid is not None]
     cats = {c.id: c for c in db.query(Category).filter(Category.id.in_(cat_ids)).all()}
 
     rows = []
     for cat_id, amount in sorted(totals.items(), key=lambda x: -x[1])[:limit]:
         rows.append(
             {
-                # None: uncategorised; NOT_LOGGED_CASH: cash not logged yet.
+                # None: uncategorised.
                 "category_id": cat_id,
                 **_category_label(cat_id, cats),
                 "amount": quantize(amount),
@@ -1119,7 +1095,7 @@ def get_insights_category_trend(
                 _month_range(*month_list[0])[0],
                 _month_range(*month_list[-1])[1],
             )
-            .by_category_month(NOT_LOGGED_CASH)
+            .by_category_month()
             .items()
         ):
             grid[key] += amount
@@ -1135,9 +1111,7 @@ def get_insights_category_trend(
     # Load category objects
     cat_objs = {
         c.id: c
-        for c in db.query(Category)
-        .filter(Category.id.in_([c for c in top_cat_ids if c and c != NOT_LOGGED_CASH]))
-        .all()
+        for c in db.query(Category).filter(Category.id.in_([c for c in top_cat_ids if c])).all()
     }
 
     labels = [date(y, m, 1).strftime("%b") for y, m in month_list]

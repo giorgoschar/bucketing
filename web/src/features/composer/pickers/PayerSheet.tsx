@@ -10,7 +10,7 @@ export interface PayerSheetProps {
   members: Member[]
   selectedId: string | null
   ownShare: boolean
-  /** Expense, more than one member, Took from is Not tracked. */
+  /** Expense, more than one member, not paid from the stash. */
   allowOwnShare: boolean
   onPick: (userId: string) => void
   /** The parent decides what opens next (the split sheet in own-share mode). */

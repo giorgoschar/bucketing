@@ -88,7 +88,7 @@ def _get(client, headers, month):
 
 def _seed_september(db, hh):
     """Jun-Aug give every category a steady usual; September then has one
-    category above it, one budget over, one bill changed, 45 of cash unlogged."""
+    category above it, one budget over, one bill changed, 45 of cash taken (not spent)."""
     eating = Category(household_id=hh.household_id, name="Eating out", icon="🍽")
     home = Category(household_id=hh.household_id, name="Home", icon="🏠")
     db.add_all([eating, home])
@@ -145,7 +145,7 @@ def test_every_section_against_a_seeded_month(client, db, api):  # noqa: F811
     assert body["reviewed_at"] is None and body["reviewed_by"] is None
     assert body["closed"] is False and body["days_left"] == 3
 
-    out = 370 + 420 + 25 + 1310 + 100 + 99 + 80 + 800 + 45
+    out = 370 + 420 + 25 + 1310 + 100 + 99 + 80 + 800
     assert body["totals"]["in"] == 3000.0
     assert body["totals"]["out"] == float(out)
     assert body["totals"]["net"] == float(3000 - out)
@@ -187,9 +187,6 @@ def test_every_section_against_a_seeded_month(client, db, api):  # noqa: F811
     )
     assert bill["direction"] == "up" and bill["pct"] == 38 and bill["due_date"] == "2026-09-14"
     assert bill["reason"] is None and bill["reason_pct"] is None
-    assert body["cash"] == [
-        {"member_id": hh.user_id, "name": hh.username.title(), "not_yet_logged": 45.0}
-    ]
     assert [(c["name"], c["icon"], c["amount"], c["usual"]) for c in body["categories_over"]] == [
         ("Eating out", "🍽", 370.0, 240.0)
     ]
@@ -223,7 +220,7 @@ def test_a_month_with_no_data_is_zeros_and_empty_lists(client, db, api):  # noqa
         "out": {"planned": 0.0, "actual": 0.0},
         "open": [],
     }
-    for key in ("budgets_over", "bills_changed", "cash", "categories_over", "biggest"):
+    for key in ("budgets_over", "bills_changed", "categories_over", "biggest"):
         assert body[key] == []
     # A month before the household had anything is also not an error.
     assert _get(client, headers, "2020-01").status_code == 200
@@ -251,17 +248,6 @@ def test_two_changed_entries_of_one_item_in_one_month(client, db, api):  # noqa:
         ("2026-09-14", 80.0, 20.0),
         ("2026-09-07", 40.0, 20.0),
     ]
-
-
-def test_a_member_with_nothing_unlogged_is_left_out(client, db, api):  # noqa: F811
-    from tests.test_isolation import _add_member_user
-
-    headers, hh = api
-    flat, _ = _add_member_user(db, hh.household_id, "flatmate")
-    add_movement(db, hh.household_id, flat.id, TAKE, D("30"), "EUR", date(2026, 9, 2))
-    _txn(db, hh, 30, date(2026, 9, 3), payment_method="cash", paid_by=flat.id)
-    db.commit()
-    assert _get(client, headers, "2026-09").json()["cash"] == []
 
 
 def test_soft_deleted_expense_is_not_in_biggest(client, db, api):  # noqa: F811
@@ -419,7 +405,6 @@ def test_no_stash_amount_in_the_statement(client, db, api):  # noqa: F811
     assert FROM_STASH
     text = _get(client, headers, "2026-09").text
     assert "777" not in text
-    assert json.loads(text)["cash"][0]["not_yet_logged"] == 20.0
 
 
 def test_every_response_carries_only_the_documented_keys(client, db, api):  # noqa: F811
@@ -428,7 +413,7 @@ def test_every_response_carries_only_the_documented_keys(client, db, api):  # no
     body = _get(client, headers, "2026-09").json()
     assert set(body) == {
         "month", "label", "reviewed_at", "reviewed_on", "reviewed_by", "reviewed_by_name", "closed", "days_left", "totals",
-        "planned", "budgets_over", "bills_changed", "cash", "categories_over", "biggest",
+        "planned", "budgets_over", "bills_changed", "categories_over", "biggest",
     }  # fmt: skip
     assert set(body["totals"]) == {"in", "out", "net", "previous"}
     assert set(body["planned"]) == {"in", "out", "open"}

@@ -311,7 +311,7 @@ export interface paths {
         /**
          * Get Movements
          * @description Your movements and other members' takes from your stash (``member_id``
-         *     narrows them to one member's), plus your stash balance.
+         *     narrows them to one member's), plus your stash and wallet balances.
          */
         get: operations["get_movements_api_v1_cash_movements_get"];
         put?: never;
@@ -3431,15 +3431,6 @@ export interface components {
             /** Undo Until */
             undo_until: string | null;
         };
-        /** CashLeftOut */
-        CashLeftOut: {
-            /** Member Id */
-            member_id: string;
-            /** Name */
-            name: string;
-            /** Not Yet Logged */
-            not_yet_logged: number;
-        };
         /** CashMovementOut */
         CashMovementOut: {
             /** Amount */
@@ -3479,6 +3470,8 @@ export interface components {
             items: components["schemas"]["CashMovementOut"][];
             /** Stash */
             stash: number;
+            /** Wallet */
+            wallet: number;
         };
         /** CashSummaryOut */
         CashSummaryOut: {
@@ -4855,8 +4848,6 @@ export interface components {
             bills_changed: components["schemas"]["BillChangedOut"][];
             /** Budgets Over */
             budgets_over: components["schemas"]["BudgetOverOut"][];
-            /** Cash */
-            cash: components["schemas"]["CashLeftOut"][];
             /** Categories Over */
             categories_over: components["schemas"]["CategoryOverOut"][];
             /** Closed */
@@ -5126,30 +5117,18 @@ export interface components {
         };
         /**
          * SummaryWalletOut
-         * @description ``/summary``'s wallet, in its pre-model shape: plus ``labelled_out``,
-         *     and ``put_back`` left out altogether (not null) for another member.
+         * @description ``/summary``'s wallet: ``put_back`` is left out altogether (not null)
+         *     for another member.
          */
         SummaryWalletOut: {
-            /** Carried */
-            carried: number;
-            /** Labelled Out */
-            labelled_out: number;
+            /** Balance */
+            balance: number | null;
             /** Logged */
             logged: number;
-            /** Logged Cross Month */
-            logged_cross_month: number;
-            /** Not Yet Logged */
-            not_yet_logged: number;
             /** Outs */
             outs: number;
-            /** Over Logged */
-            over_logged: number;
             /** Put Back */
             put_back?: number | null;
-            /** Spent */
-            spent: number;
-            /** Still Have */
-            still_have: number | null;
             /** Taken */
             taken: number;
         };
@@ -5529,29 +5508,20 @@ export interface components {
         };
         /**
          * WalletOut
-         * @description A member's wallet for a month (app.services.cash.wallet_summaries).
+         * @description A member's wallet (app.services.cash.wallet_summaries): what is in it
+         *     now, for the member only, and what they took and logged in the month.
          *     For anyone but the member, ``taken`` is net of put backs and
          *     ``put_back`` is null.
          */
         WalletOut: {
-            /** Carried */
-            carried: number;
+            /** Balance */
+            balance: number | null;
             /** Logged */
             logged: number;
-            /** Logged Cross Month */
-            logged_cross_month: number;
-            /** Not Yet Logged */
-            not_yet_logged: number;
             /** Outs */
             outs: number;
-            /** Over Logged */
-            over_logged: number;
             /** Put Back */
             put_back: number | null;
-            /** Spent */
-            spent: number;
-            /** Still Have */
-            still_have: number | null;
             /** Taken */
             taken: number;
         };

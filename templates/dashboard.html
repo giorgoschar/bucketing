@@ -42,11 +42,11 @@
     <div class="bg-white dark:bg-gray-900 rounded-2xl p-5 border border-gray-100 dark:border-gray-800">
       <p class="text-xs font-semibold uppercase tracking-wider text-gray-400 mb-1">Expenses</p>
       <p class="text-2xl font-bold text-gray-900 dark:text-gray-100">{{ summary.total_spent | currency(household.default_currency) }}</p>
-      <p class="text-xs text-gray-400 mt-1">this month{% if summary.cash_not_logged %} · incl. <a href="/cash" class="underline decoration-dotted">{{ summary.cash_not_logged | currency(household.default_currency) }} cash not yet logged</a>{% endif %}</p>
+      <p class="text-xs text-gray-400 mt-1">this month</p>
     </div>
 
     {# In / Out / Net. Income counts with or without a bucket; Out is the
-       Expenses figure (logged + cash not yet logged). Same numbers as Insights. #}
+       Expenses figure. Same numbers as Insights. #}
     <div data-in-out class="bg-white dark:bg-gray-900 rounded-2xl p-5 border border-gray-100 dark:border-gray-800">
       <div class="flex items-center justify-between mb-2">
         <p class="text-xs font-semibold uppercase tracking-wider text-gray-400">In / Out</p>

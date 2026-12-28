@@ -3,8 +3,8 @@ import type { InsightsData } from './types'
 export function makeInsights(over: Partial<InsightsData> = {}): InsightsData {
   return {
     preset: 'this_month', period_label: 'October 2026', start_date: '2026-10-01', end_date: '2026-10-06',
-    total_spent: 1284.6, logged_total: 1239.6, cash_not_logged: 45, income_total: 3000,
-    in_out: { in: 3000, out: 1284.6, logged: 1239.6, cash_not_logged: 45, net: 1715.4 },
+    total_spent: 1284.6, logged_total: 1239.6, income_total: 3000,
+    in_out: { in: 3000, out: 1284.6, net: 1715.4 },
     kpis: {
       total: 1284.6, count: 31, avg_per_month: 1284.6, months: 1, days: 6, avg_per_day: 214.1, avg_per_txn: 41.44,
       busiest_month: { label: 'Oct 2026', total: 1284.6 }, quietest_month: null,
@@ -14,7 +14,6 @@ export function makeInsights(over: Partial<InsightsData> = {}): InsightsData {
     categories: [
       { category_id: 'g', name: 'Groceries', icon: '🛒', color: '#10b981', amount: 362.4, pct: 28.2 },
       { category_id: null, name: 'Uncategorised', icon: '📦', color: '#9ca3af', amount: 80, pct: 6.2 },
-      { category_id: '__cash_not_logged__', name: 'Cash (not yet logged)', icon: '💵', color: '#a8a29e', amount: 45, pct: 3.5 },
     ],
     monthly_trend: ['May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct'].map((label, i) => ({ label, year: 2026, month: i + 5, total: [2180, 2410, 2050, 2960, 2240, 1284.6][i], is_current: i === 5 })),
     monthly_in_out: ['May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct'].map((label, i) => ({ label, year: 2026, month: i + 5, in: 3000, out: [2180, 2410, 2050, 2960, 2240, 1284.6][i], net: 3000 - [2180, 2410, 2050, 2960, 2240, 1284.6][i] })),

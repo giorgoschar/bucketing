@@ -15,7 +15,7 @@ from app.models import (
     Transaction,
     TransactionType,
 )
-from app.services.cash import NOT_LOGGED_CASH, NOT_LOGGED_CASH_LABEL, cash_scope, cash_spending
+from app.services.cash import cash_scope, cash_spending
 from app.services.money import paid_for, share_of, shared_between, to_base
 from app.services.settlement import get_member_balances, settlement_members
 
@@ -36,8 +36,8 @@ def get_person_summary(
     out", and the gap between the two is what settlement resolves.
 
     Cash spending that is not a logged expense counts too, exactly as in the
-    insights Person filter: the cash they took that is not logged yet, and
-    their labelled cash outs (see app.services.cash). It is money they handed over for their own
+    insights Person filter: their labelled cash outs (see
+    app.services.cash). It is money they handed over for their own
     spending, so it adds to both "paid out" and "my share" and leaves the
     balance alone; it has no bucket and no single "largest" expense.
     """
@@ -102,7 +102,7 @@ def get_person_summary(
     ).total
     paid_out += cash.total
     my_share += cash.total
-    for cid, amount in cash.by_category(NOT_LOGGED_CASH).items():
+    for cid, amount in cash.by_category().items():
         by_category[cid] += amount
     for key, amount in cash.by_month().items():
         by_month[key] += amount
@@ -110,7 +110,7 @@ def get_person_summary(
     buckets = {}
     if by_bucket:
         buckets = {b.id: b for b in db.query(Bucket).filter(Bucket.id.in_(by_bucket)).all()}
-    cat_ids = [c for c in by_category if c and c != NOT_LOGGED_CASH]
+    cat_ids = [c for c in by_category if c]
     categories = (
         {c.id: c for c in db.query(Category).filter(Category.id.in_(cat_ids)).all()}
         if cat_ids
@@ -160,15 +160,9 @@ def get_person_summary(
         "by_category": sorted(
             (
                 {
-                    **(
-                        NOT_LOGGED_CASH_LABEL
-                        if cid == NOT_LOGGED_CASH
-                        else {
-                            "name": categories[cid].name if cid in categories else "Uncategorised",
-                            "icon": categories[cid].icon if cid in categories else "📦",
-                            "color": categories[cid].color if cid in categories else "#9ca3af",
-                        }
-                    ),
+                    "name": categories[cid].name if cid in categories else "Uncategorised",
+                    "icon": categories[cid].icon if cid in categories else "📦",
+                    "color": categories[cid].color if cid in categories else "#9ca3af",
                     "amount": quantize(amount),
                 }
                 for cid, amount in by_category.items()

@@ -29,6 +29,7 @@ from app.models import (
     BucketStatus,
     BulkBatch,
     BulkBatchRow,
+    CashKind,
     CashMovement,
     Category,
     DuplicateDismissal,
@@ -218,7 +219,11 @@ def _takers(db: Session, txn_ids: list[str]) -> dict[str, str]:
         return {}
     return dict(
         db.query(CashMovement.transaction_id, CashMovement.user_id)
-        .filter(CashMovement.transaction_id.in_(txn_ids), CashMovement.active())
+        .filter(
+            CashMovement.transaction_id.in_(txn_ids),
+            CashMovement.kind == CashKind.take.value,
+            CashMovement.active(),
+        )
         .all()
     )
 

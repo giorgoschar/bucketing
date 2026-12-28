@@ -40,7 +40,7 @@ describe('initial defaults', () => {
     expect(sanitize({ bucket_id: 'b-salary' }, { buckets: BUCKETS, categories: CATEGORIES, memberIds: ['u1'], type: 'income' })).toEqual({ bucket_id: 'b-salary' })
   })
   it('cash mode from the start', () => {
-    expect(initialNew(ctx(EMPTY_DEFAULTS, 'expense', true))).toMatchObject({ cashMode: true, method: 'cash', tookFrom: 'stash', paidBy: 'u1' })
+    expect(initialNew(ctx(EMPTY_DEFAULTS, 'expense', true))).toMatchObject({ cashMode: true, method: 'cash', tookFrom: 'none', paidBy: 'u1' })
   })
 })
 

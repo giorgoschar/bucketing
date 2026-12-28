@@ -110,15 +110,15 @@ it('opens from ?add=1 over the screen, with focus in the amount and no keypad', 
   expect(await screen.findByRole('navigation', { name: 'Main' })).toBeInTheDocument()
 })
 
-it('a /new?mode=cash&take=none&amount=45.00 link opens the panel over the current screen with those values', async () => {
+it('a /new?mode=cash&amount=45.00 link opens the panel over the current screen with those values', async () => {
   const { router, api } = await setup('/activity')
   await screen.findByText('activity screen')
-  await act(() => router.navigate('/new?mode=cash&take=none&amount=45.00'))
+  await act(() => router.navigate('/new?mode=cash&amount=45.00'))
   await waitFor(() => expect(amount()).toHaveValue('45'))
-  expect(where()).toBe('/activity?add=1&mode=cash&take=none&amount=45.00')
+  expect(where()).toBe('/activity?add=1&mode=cash&amount=45.00')
   expect(screen.getByText('activity screen')).toBeInTheDocument()
   expect(within(panel()).getByRole('button', { name: 'Method: Cash. Change' })).toBeInTheDocument() // spec §2.4: Cash lives in the method chip
-  expect(within(within(panel()).getByRole('group', { name: 'Took from' })).getByRole('button', { name: 'Not tracked' })).toHaveAttribute('aria-pressed', 'true')
+  expect(within(within(panel()).getByRole('group', { name: 'Paid from' })).getByRole('button', { name: 'My wallet' })).toHaveAttribute('aria-pressed', 'true')
   await userEvent.keyboard('{Enter}')
   await waitFor(() => expect(writes(api)).toHaveLength(1))
   expect(writes(api)[0].body).toMatchObject({ amount: '45.00', payment_method: 'cash', took_cash: false, paid_by: 'u1' })
@@ -225,13 +225,13 @@ it('the pantry prompt shows after a new expense saves through the panel', async 
   expect(await screen.findByRole('dialog', { name: '3 ticked pantry items' })).toBeInTheDocument()
 })
 
-it('the cash-from-wallet mode locks the payer to you and saves as cash', async () => {
+it('cash from the stash locks the payer to you and saves as cash', async () => {
   const user = userEvent.setup()
   const { api } = await setup('/?add=1')
   await waitFor(() => amount())
   await user.click(within(panel()).getByRole('button', { name: /^Method:/ })) // spec §2.4: Cash lives in the method chip
   await user.click(within(screen.getByRole('dialog', { name: 'Payment method' })).getByRole('button', { name: 'Cash' }))
-  await user.click(within(panel()).getByRole('button', { name: 'My wallet' })) // Cash starts on Not tracked; the wallet is the user's choice
+  await user.click(within(panel()).getByRole('button', { name: 'My stash' })) // Cash starts on My wallet; the stash is the user's choice
   expect(within(panel()).getByRole('group', { name: 'Payer: You' })).toBeInTheDocument()
   await user.type(amount(), '6{Enter}')
   await waitFor(() => expect(writes(api)).toHaveLength(1))

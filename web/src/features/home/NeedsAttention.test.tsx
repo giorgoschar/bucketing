@@ -3,8 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { db } from '../../offline/db'
 import { enqueue } from '../../offline/queue'
 import { fakeApi, hang, reply, type Routes } from '../../test/fakeApi'
-import type { CashWalletsOut } from '../plan/cash/types'
-import { budgetRow, cashWallets, categoryUsual, day, entry, match, readRoutes, wallet, walletMember } from '../../test/fixtures'
+import { budgetRow, categoryUsual, day, entry, match, readRoutes } from '../../test/fixtures'
 import { renderWithProviders, resetTestEnv, setOnline, TEST_IDENTITY } from '../../test/render'
 import { setIdentity } from '../../offline/identity'
 import { NeedsAttention } from './NeedsAttention'
@@ -136,49 +135,14 @@ it('offline with nothing saved: no false "All clear"', async () => {
   expect(screen.queryByRole('heading', { name: /Needs attention/ })).toBeNull()
 })
 
-// Plan › Cash §4.6
-const cashRoute = (wallets: CashWalletsOut | Response): Routes => ({ 'GET /api/v1/cash/wallets': () => wallets })
-
-it('cash not logged: "€45.00 cash not logged yet" with Log it, after missingAmount and before budget', async () => {
-  const fake = fakeApi(routes(cashRoute(cashWallets())))
-  const { router } = renderWithProviders(<NeedsAttention />)
-  await waitFor(() => expect(kinds()).toEqual(['overdue', 'match', 'missingAmount', 'cash', 'budget', 'category']))
-  expect(fake.calls.find((c) => c.path === '/api/v1/cash/wallets')?.query.get('month')).toBe('2026-10')
-  const row = document.querySelector('[data-attn="cash"]') as HTMLElement
-  expect(row).toHaveTextContent('€45.00 cash not logged yet')
-  fireEvent.click(within(row).getByRole('button', { name: 'Log it' }))
-  expect(router.state.location.pathname).toBe('/new')
-  expect(router.state.location.search).toBe('?mode=cash&take=none&amount=45.00')
-})
-
-it('no cash row at 0.004, and none for another member\'s not-logged cash', async () => {
-  const w = cashWallets({
-    members: [
-      walletMember({ wallet: wallet({ not_yet_logged: 0.004 }) }),
-      walletMember({ member_id: 'u2', name: 'Maria', is_me: false, wallet: wallet({ not_yet_logged: 80 }) }),
-    ],
-  })
-  fakeApi(routes(cashRoute(w)))
-  renderWithProviders(<NeedsAttention />)
-  await waitFor(() => expect(kinds()).toEqual(['overdue', 'match', 'missingAmount', 'budget', 'category']))
-})
-
-it('the wallets query failing or not cached shows no cash row and no error', async () => {
-  fakeApi(routes(cashRoute(reply(500, { detail: 'boom' }))))
-  renderWithProviders(<NeedsAttention />)
-  await waitFor(() => expect(kinds()).toEqual(['overdue', 'match', 'missingAmount', 'budget', 'category']))
-  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-  expect(screen.queryByText(/cash/)).not.toBeInTheDocument()
-})
-
 // ---- Plan › Pantry §4.7
 const pantryRoute = (summary: { low_count: number; ticked_count: number } | Response): Routes =>
   ({ 'GET /api/v1/stock/summary': () => summary })
 
 it('pantry: "3 pantry items running low" with List, after budget and before category', async () => {
-  fakeApi(routes({ ...cashRoute(cashWallets()), ...pantryRoute({ low_count: 3, ticked_count: 0 }) }))
+  fakeApi(routes(pantryRoute({ low_count: 3, ticked_count: 0 })))
   const { router } = renderWithProviders(<NeedsAttention />)
-  await waitFor(() => expect(kinds()).toEqual(['overdue', 'match', 'missingAmount', 'cash', 'budget', 'pantry', 'category']))
+  await waitFor(() => expect(kinds()).toEqual(['overdue', 'match', 'missingAmount', 'budget', 'pantry', 'category']))
   const row = document.querySelector('[data-attn="pantry"]') as HTMLElement
   expect(row).toHaveTextContent('3 pantry items running low')
   fireEvent.click(within(row).getByRole('button', { name: 'List' }))

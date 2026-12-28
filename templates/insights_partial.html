@@ -55,8 +55,7 @@
   <div x-show="show('kpi')" x-cloak
        class="grid grid-cols-2 lg:grid-cols-5 gap-3">
 
-    {# In / Out / Net: income (with or without a bucket) against expenses
-       plus the cash taken but not logged yet. Same figures as the
+    {# In / Out / Net: income (with or without a bucket) against expenses. Same figures as the
        dashboard's In / Out card. #}
     <div class="bg-white dark:bg-gray-900 rounded-2xl p-4 border border-gray-100 dark:border-gray-800">
       <p class="text-[11px] font-semibold uppercase tracking-wider text-gray-400 mb-1">In</p>
@@ -68,9 +67,6 @@
       <p class="text-[11px] font-semibold uppercase tracking-wider text-gray-400 mb-1">Out</p>
       <p class="text-xl font-bold">{{ in_out.out | currency(household.default_currency) }}</p>
       <p class="text-[11px] text-gray-400 mt-1">expenses · {{ period_label }}</p>
-      {% if in_out.cash_not_logged %}
-      <p class="text-[11px] text-gray-400" title="Cash taken into a wallet but not logged yet nor still there">incl. Cash (not yet logged) {{ in_out.cash_not_logged | currency(household.default_currency) }}</p>
-      {% endif %}
     </div>
 
     <div class="bg-white dark:bg-gray-900 rounded-2xl p-4 border border-gray-100 dark:border-gray-800">

@@ -200,7 +200,7 @@ def test_list_starts_at_a_cash_movement_too(client, db, api):  # noqa: F811
     add_movement(db, hh.household_id, hh.user_id, TAKE, D("30"), "EUR", date(2026, 8, 3))
     months = client.get(URL, headers=headers).json()["months"]
     assert [m["month"] for m in months] == ["2026-09", "2026-08"]
-    assert months[1]["out"] == 30.0
+    assert months[1]["out"] == 0.0  # taken, not spent
 
 
 def test_list_is_capped_at_120_months_newest_first(client, db, api):  # noqa: F811

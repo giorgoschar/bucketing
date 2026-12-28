@@ -113,7 +113,7 @@ describe('the tabs', () => {
   it('an empty period: Overview shows the empty message, the other tabs work as usual', () => {
     const base = makeInsights()
     hooks.useInsights.mockReturnValue(query(makeInsights({
-      total_spent: 0, in_out: { in: 0, out: 0, logged: 0, cash_not_logged: 0, net: 0 }, kpis: { ...base.kpis, count: 0, total: 0, largest: null },
+      total_spent: 0, in_out: { in: 0, out: 0, net: 0 }, kpis: { ...base.kpis, count: 0, total: 0, largest: null },
     })))
     const { container } = renderAt('/insights')
     expect(screen.getByText('No spending in this period')).toBeInTheDocument()
@@ -149,7 +149,7 @@ describe('a lone flowing card spans (desktop columns)', () => {
   // the contract with the CSS: the visible flowing cards are the non-empty .insights__flow wrappers
   const solo = (c: HTMLElement) => [...c.querySelectorAll('.insights__flow:not(:empty)')].map((e) => e.getAttribute('data-widget'))
   const emptyPeriod = () => hooks.useInsights.mockReturnValue(query(makeInsights({
-    total_spent: 0, in_out: { in: 0, out: 0, logged: 0, cash_not_logged: 0, net: 0 }, by_method: [], fuel: null,
+    total_spent: 0, in_out: { in: 0, out: 0, net: 0 }, by_method: [], fuel: null,
     kpis: { ...makeInsights().kpis, count: 0, total: 0, largest: null },
   })))
 

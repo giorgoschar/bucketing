@@ -84,14 +84,15 @@ it('income: green state, Received by, optional budget, no method pill, transfer,
   expect(api.calls.some((c) => c.path === '/api/v1/transactions/check-duplicate')).toBe(false)
 })
 
-it('cash from wallet: payer locked to you, over-stash blocked with the wallet amount', async () => {
+it('cash from the stash: payer locked to you, more than the stash holds is blocked', async () => {
   const { api } = await renderComposer('/new?mode=cash')
+  fireEvent.click(await screen.findByRole('button', { name: 'My stash' }))
   expect(await screen.findByLabelText('Payer: You')).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: /^Payer:/ })).not.toBeInTheDocument()
-  expect(await screen.findByText('Wallet: €50.00')).toBeInTheDocument()
+  expect(await screen.findByText('Stash: €50.00')).toBeInTheDocument()
   press('6', '0')
   expect(screen.getByRole('button', { name: /^Save 60 euro/ })).toBeDisabled()
-  expect(screen.getByText('Your wallet has €50.00')).toBeInTheDocument()
+  expect(screen.getByText('Your stash has €50.00')).toBeInTheDocument()
   press('Delete last digit')
   fireEvent.click(screen.getByRole('button', { name: /^Save 6 euro/ }))
   await screen.findByText('home screen')
@@ -255,7 +256,7 @@ it('merchant suggestions are a keyboard combobox: arrows move, Enter picks, Esca
   expect(input).toHaveValue('Cof')
 })
 
-// Plan › Cash §4.5: "Log it" opens /new?mode=cash&take=none&amount=…
+// /new?mode=cash&amount=… opens a cash expense with the amount filled in
 it('?amount=12.50 pre-fills €12.50', async () => {
   await renderComposer('/new?mode=cash&amount=12.50')
   expect(await screen.findByRole('button', { name: /^Save 12 euro 50/ })).toBeInTheDocument()
@@ -273,10 +274,10 @@ it.each(['abc', '-3', '0', '1.234', ''])('?amount=%s is ignored', async (amount)
   expect(screen.getByRole('button', { name: /^Save 0 euro/ })).toBeDisabled()
 })
 
-it('take=none: method cash, take "Not tracked", and the POST says took_cash false', async () => {
-  const { api } = await renderComposer('/new?mode=cash&take=none&amount=45.00')
-  expect(await screen.findByRole('button', { name: 'Not tracked' })).toHaveAttribute('aria-pressed', 'true')
-  expect(screen.queryByText('Wallet: €50.00')).not.toBeInTheDocument()
+it('mode=cash: method cash, paid from my wallet, and the POST says took_cash false', async () => {
+  const { api } = await renderComposer('/new?mode=cash&amount=45.00')
+  expect(await screen.findByRole('button', { name: 'My wallet' })).toHaveAttribute('aria-pressed', 'true')
+  expect(screen.queryByText('Stash: €50.00')).not.toBeInTheDocument()
   fireEvent.click(await screen.findByRole('button', { name: /^Save 45 euro/ }))
   await screen.findByText('home screen')
   expect(writes(api)).toHaveLength(1)

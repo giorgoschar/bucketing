@@ -104,7 +104,6 @@ function Body({ s }: { s: StatementOut }) {
       <Planned s={s} />
       <Budgets s={s} />
       <Bills s={s} />
-      <Cash s={s} meId={me?.id} />
       <Categories s={s} />
       <Biggest s={s} />
       <Done s={s} />
@@ -230,28 +229,6 @@ function Bills({ s }: { s: StatementOut }) {
               </li>
             )
           })}
-        </ul>
-      )}
-    </Sec>
-  )
-}
-
-function Cash({ s, meId }: { s: StatementOut; meId: string | undefined }) {
-  return (
-    <Sec title="Cash not logged">
-      {s.cash.length === 0 ? <Quiet>All cash is logged.</Quiet> : (
-        <ul className="stmtlist">
-          {s.cash.map((c) => (
-            <li key={c.member_id} className="stmtitem">
-              <span className="stmtitem__main">
-                <span className="stmtitem__name">{c.name}</span>
-              </span>
-              <span className="ui-num stmtitem__amount">{standalone(c.not_yet_logged)}</span>
-              {c.member_id === meId && Number.isFinite(c.not_yet_logged) && (
-                <Link className="btn btn--sm btn--primary" to={`/new?mode=cash&take=none&amount=${c.not_yet_logged.toFixed(2)}`}>Log it</Link>
-              )}
-            </li>
-          ))}
         </ul>
       )}
     </Sec>

@@ -73,7 +73,7 @@
     </div>
     {% endif %}
     <button type="submit" class="w-full py-2.5 bg-primary-500 hover:bg-primary-600 text-white font-semibold rounded-xl text-sm">Take</button>
-    <p class="text-[11px] text-gray-400">Cash in your wallet counts as spent. Log what you spend it on as cash expenses; the rest shows as "not yet logged". Cash is tracked in {{ cur }}.</p>
+    <p class="text-[11px] text-gray-400">Taking cash only moves it. It counts as spent when you log a cash expense. Cash is tracked in {{ cur }}.</p>
   </form>
 
   {# Every member's wallet this month: household-visible. #}
@@ -81,16 +81,16 @@
   {% for m, w in wallets %}
   {% with w_title = m.display_name ~ (" (you)" if m.id == user.id else "") %}{% include "cash/_wallet.html" %}{% endwith %}
   {% if m.id == user.id %}
-  {# Still have: optional, the one thing that carries cash into next month. #}
+  {# Recount: sets the wallet balance. #}
   <form method="post" action="/cash/add" hx-post="/cash/add" hx-target="#cash-list" hx-swap="outerHTML"
             hx-on::after-request="if (event.detail.successful) this.reset()"
         class="bg-primary-50 dark:bg-primary-900/20 rounded-2xl p-4 border border-primary-100 dark:border-primary-800 space-y-2">
     <input type="hidden" name="month" value="{{ month }}" />
     <input type="hidden" name="kind" value="still_have" />
-    <p class="text-sm font-semibold">Still have</p>
-    <p class="text-[11px] text-gray-500 dark:text-gray-400">Optional. What is in your wallet now; it carries into next month instead of counting as spent.</p>
+    <p class="text-sm font-semibold">Recount wallet</p>
+    <p class="text-[11px] text-gray-500 dark:text-gray-400">What is really in your wallet now.</p>
     <div class="grid grid-cols-3 gap-2">
-      <input type="number" name="amount" step="0.01" min="0" required placeholder="0.00" aria-label="Still have"
+      <input type="number" name="amount" step="0.01" min="0" required placeholder="0.00" aria-label="Cash in your wallet"
              class="{{ field }} text-right" />
       <input type="date" name="movement_date" value="{{ today }}" aria-label="Date" class="{{ field }}" />
       <button type="submit" class="py-2.5 bg-primary-500 hover:bg-primary-600 text-white font-semibold rounded-xl text-sm">Save</button>
@@ -116,7 +116,7 @@
           {%- elif not mine %}{{ names.get(mv.user_id, 'Someone') }} took {{ mv.amount | currency(cur) }} from your stash
           {%- elif mv.kind == 'stash_in' %}Added to your stash
           {%- elif mv.kind == 'put_back' %}Put back into your stash
-          {%- elif mv.kind == 'still_have' %}Still have: {{ mv.amount | currency(cur) }}
+          {%- elif mv.kind == 'still_have' %}Wallet recount: {{ mv.amount | currency(cur) }}
           {%- elif mv.kind == 'stash_count' %}Recounted your stash ({{ '+' if mv.amount > 0 else ('−' if mv.amount < 0 else '') }}{{ (mv.amount | abs) | currency(cur) }})
           {%- elif mv.kind == 'take' and mv.stash_owner_id == user.id %}Took from your stash
           {%- elif mv.kind == 'take' and mv.stash_owner_id %}Took from {{ names.get(mv.stash_owner_id, 'a former member') }}'s stash

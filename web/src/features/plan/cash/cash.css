@@ -48,26 +48,19 @@
   background: color-mix(in srgb, var(--tint) 22%, transparent); color: var(--ink); font-size: 13px; font-weight: 700;
 }
 
-/* The wallet sum: Took − [In hand] − Logged = Not yet logged, as cells. Values may wrap at 390 px. */
-.cash-eq { display: flex; flex-wrap: wrap; align-items: stretch; gap: 5px; }
+/* The month in the wallet: Took, Put back, Spent, as cells. Values may wrap at 390 px. */
+.cash-wallet__now { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; text-align: right; }
+.cash-wallet__balance { font-size: 20px; font-weight: 650; }
+.cash-wallet__caption { font-size: 11px; color: var(--muted); }
+.cash-wallet__short { margin: 0; font-size: 13px; color: var(--warn); }
+.cash-eq { margin: 0; display: flex; flex-wrap: wrap; align-items: stretch; gap: 5px; }
 .cash-eq__cell {
   flex: 1 1 64px; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 1px;
   padding: 7px 9px; border-radius: var(--r-sm); background: var(--surface-2);
 }
 .cash-eq__k { font-size: 11px; font-weight: 600; line-height: 1.2; color: var(--muted); }
-.cash-eq__v { font-size: 16px; letter-spacing: -.02em; white-space: normal; overflow-wrap: anywhere; }
-.cash-eq__op { align-self: center; flex: none; font-weight: 600; color: var(--muted); }
-.cash-eq__cell--res { background: var(--warn-soft); }
-.cash-eq__cell--res .cash-eq__k, .cash-eq__cell--res .cash-eq__v { color: var(--warn); }
-.cash-eq__cell--ok { background: var(--pos-soft); }
-.cash-eq__cell--ok .cash-eq__k, .cash-eq__cell--ok .cash-eq__v { color: var(--pos); }
-.cash-eq--four .cash-eq__cell { flex-basis: 56px; padding-inline: 7px; }
-.cash-eq--four .cash-eq__v { font-size: 14.5px; }
+.cash-eq__v { margin: 0; font-size: 16px; letter-spacing: -.02em; white-space: normal; overflow-wrap: anywhere; }
 /* The sum's other terms (polish C6), under the cells, only when they are not zero. */
-.cash-terms { list-style: none; margin: -4px 0 0; padding: 0 2px; display: flex; flex-direction: column; gap: 2px; }
-.cash-terms__row { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 10px; font-size: 13px; color: var(--muted); }
-.cash-terms__k { min-width: 0; overflow-wrap: anywhere; }
-.cash-terms__v { white-space: normal; overflow-wrap: anywhere; color: var(--ink-2); }
 
 /* Movements */
 .cash-moves { list-style: none; margin: 0; padding: 0; }

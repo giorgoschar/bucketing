@@ -440,7 +440,6 @@
                 "type": "number"
               },
               {
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
                 "type": "string"
               },
               {
@@ -766,7 +765,6 @@
                 "type": "number"
               },
               {
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
                 "type": "string"
               }
             ],
@@ -1987,7 +1985,6 @@
                 "type": "number"
               },
               {
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
                 "type": "string"
               },
               {
@@ -2441,29 +2438,6 @@
         "title": "BulkResult",
         "type": "object"
       },
-      "CashLeftOut": {
-        "properties": {
-          "member_id": {
-            "title": "Member Id",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "not_yet_logged": {
-            "title": "Not Yet Logged",
-            "type": "number"
-          }
-        },
-        "required": [
-          "member_id",
-          "name",
-          "not_yet_logged"
-        ],
-        "title": "CashLeftOut",
-        "type": "object"
-      },
       "CashMovementOut": {
         "properties": {
           "amount": {
@@ -2588,11 +2562,16 @@
           "stash": {
             "title": "Stash",
             "type": "number"
+          },
+          "wallet": {
+            "title": "Wallet",
+            "type": "number"
           }
         },
         "required": [
           "items",
-          "stash"
+          "stash",
+          "wallet"
         ],
         "title": "CashMovementsOut",
         "type": "object"
@@ -3411,7 +3390,6 @@
                 "type": "number"
               },
               {
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
                 "type": "string"
               }
             ],
@@ -3423,7 +3401,6 @@
                 "type": "number"
               },
               {
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
                 "type": "string"
               },
               {
@@ -3447,7 +3424,6 @@
                 "type": "number"
               },
               {
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
                 "type": "string"
               },
               {
@@ -3484,7 +3460,6 @@
                 "type": "number"
               },
               {
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
                 "type": "string"
               },
               {
@@ -3696,7 +3671,6 @@
                 "type": "number"
               },
               {
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
                 "type": "string"
               },
               {
@@ -3894,7 +3868,6 @@
                 "type": "number"
               },
               {
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
                 "type": "string"
               }
             ],
@@ -3933,7 +3906,6 @@
                 "type": "number"
               },
               {
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
                 "type": "string"
               }
             ],
@@ -4400,7 +4372,6 @@
                 "type": "number"
               },
               {
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
                 "type": "string"
               }
             ],
@@ -4707,7 +4678,6 @@
                 "type": "number"
               },
               {
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
                 "type": "string"
               },
               {
@@ -5489,7 +5459,6 @@
                 "type": "number"
               },
               {
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
                 "type": "string"
               },
               {
@@ -6489,7 +6458,6 @@
                 "type": "number"
               },
               {
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
                 "type": "string"
               },
               {
@@ -6878,7 +6846,6 @@
                 "type": "number"
               },
               {
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
                 "type": "string"
               }
             ],
@@ -7052,13 +7019,6 @@
             "title": "Budgets Over",
             "type": "array"
           },
-          "cash": {
-            "items": {
-              "$ref": "#/components/schemas/CashLeftOut"
-            },
-            "title": "Cash",
-            "type": "array"
-          },
           "categories_over": {
             "items": {
               "$ref": "#/components/schemas/CategoryOverOut"
@@ -7155,7 +7115,6 @@
           "planned",
           "budgets_over",
           "bills_changed",
-          "cash",
           "categories_over",
           "biggest"
         ],
@@ -8058,34 +8017,25 @@
         "type": "object"
       },
       "SummaryWalletOut": {
-        "description": "``/summary``'s wallet, in its pre-model shape: plus ``labelled_out``,\nand ``put_back`` left out altogether (not null) for another member.",
+        "description": "``/summary``'s wallet: ``put_back`` is left out altogether (not null)\nfor another member.",
         "properties": {
-          "carried": {
-            "title": "Carried",
-            "type": "number"
-          },
-          "labelled_out": {
-            "title": "Labelled Out",
-            "type": "number"
+          "balance": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Balance"
           },
           "logged": {
             "title": "Logged",
             "type": "number"
           },
-          "logged_cross_month": {
-            "title": "Logged Cross Month",
-            "type": "number"
-          },
-          "not_yet_logged": {
-            "title": "Not Yet Logged",
-            "type": "number"
-          },
           "outs": {
             "title": "Outs",
-            "type": "number"
-          },
-          "over_logged": {
-            "title": "Over Logged",
             "type": "number"
           },
           "put_back": {
@@ -8099,37 +8049,16 @@
             ],
             "title": "Put Back"
           },
-          "spent": {
-            "title": "Spent",
-            "type": "number"
-          },
-          "still_have": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Still Have"
-          },
           "taken": {
             "title": "Taken",
             "type": "number"
           }
         },
         "required": [
-          "carried",
+          "balance",
           "taken",
-          "still_have",
-          "spent",
           "logged",
-          "outs",
-          "not_yet_logged",
-          "logged_cross_month",
-          "over_logged",
-          "labelled_out"
+          "outs"
         ],
         "title": "SummaryWalletOut",
         "type": "object"
@@ -8356,7 +8285,6 @@
                 "type": "number"
               },
               {
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
                 "type": "string"
               }
             ],
@@ -8406,7 +8334,6 @@
                 "type": "number"
               },
               {
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
                 "type": "string"
               }
             ],
@@ -8429,7 +8356,6 @@
                 "type": "number"
               },
               {
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
                 "type": "string"
               },
               {
@@ -8839,7 +8765,6 @@
                 "type": "number"
               },
               {
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
                 "type": "string"
               }
             ],
@@ -8889,7 +8814,6 @@
                 "type": "number"
               },
               {
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
                 "type": "string"
               }
             ],
@@ -8912,7 +8836,6 @@
                 "type": "number"
               },
               {
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
                 "type": "string"
               },
               {
@@ -9273,30 +9196,25 @@
         "type": "object"
       },
       "WalletOut": {
-        "description": "A member's wallet for a month (app.services.cash.wallet_summaries).\nFor anyone but the member, ``taken`` is net of put backs and\n``put_back`` is null.",
+        "description": "A member's wallet (app.services.cash.wallet_summaries): what is in it\nnow, for the member only, and what they took and logged in the month.\nFor anyone but the member, ``taken`` is net of put backs and\n``put_back`` is null.",
         "properties": {
-          "carried": {
-            "title": "Carried",
-            "type": "number"
+          "balance": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Balance"
           },
           "logged": {
             "title": "Logged",
             "type": "number"
           },
-          "logged_cross_month": {
-            "title": "Logged Cross Month",
-            "type": "number"
-          },
-          "not_yet_logged": {
-            "title": "Not Yet Logged",
-            "type": "number"
-          },
           "outs": {
             "title": "Outs",
-            "type": "number"
-          },
-          "over_logged": {
-            "title": "Over Logged",
             "type": "number"
           },
           "put_back": {
@@ -9310,37 +9228,17 @@
             ],
             "title": "Put Back"
           },
-          "spent": {
-            "title": "Spent",
-            "type": "number"
-          },
-          "still_have": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Still Have"
-          },
           "taken": {
             "title": "Taken",
             "type": "number"
           }
         },
         "required": [
-          "carried",
+          "balance",
           "taken",
           "put_back",
-          "still_have",
-          "spent",
           "logged",
-          "outs",
-          "not_yet_logged",
-          "logged_cross_month",
-          "over_logged"
+          "outs"
         ],
         "title": "WalletOut",
         "type": "object"
@@ -10416,7 +10314,7 @@
     },
     "/api/v1/cash/movements": {
       "get": {
-        "description": "Your movements and other members' takes from your stash (``member_id``\nnarrows them to one member's), plus your stash balance.",
+        "description": "Your movements and other members' takes from your stash (``member_id``\nnarrows them to one member's), plus your stash and wallet balances.",
         "operationId": "get_movements_api_v1_cash_movements_get",
         "parameters": [
           {

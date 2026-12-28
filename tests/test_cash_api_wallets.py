@@ -61,18 +61,11 @@ MOVEMENT_TYPES = {
 }
 
 WALLET_TYPES = {
-    "carried": {"number"},
     "taken": {"number"},
     "put_back": {"number"},
-    "still_have": {"number", "null"},
-    "spent": {"number"},
     "logged": {"number"},
     "outs": {"number"},
-    "labelled_out": {"number"},
-    "not_yet_logged": {"number"},
-    # Polish C6 (added keys; /wallets and /summary must keep matching).
-    "logged_cross_month": {"number"},
-    "over_logged": {"number"},
+    "balance": {"number", "null"},
 }
 
 
@@ -107,7 +100,7 @@ def test_movements_wire_shape_is_unchanged(client, db, duo):
     # Exact wire text: a JSON float, not a string ("83.00") nor an int.
     assert '"stash":83.0' in raw.text and '"amount":100.0' in raw.text
     body = raw.json()
-    assert set(body) == {"items", "stash"}
+    assert set(body) == {"items", "stash", "wallet"} and body["wallet"] == 7.0
     assert _type(body["stash"]) == "number" and body["stash"] == 83.0
     assert len(body["items"]) == 7
     for item in body["items"]:
@@ -119,7 +112,7 @@ def test_movements_wire_shape_is_unchanged(client, db, duo):
 
     # The composer's useStash reads ?limit=1 -> .stash
     one = client.get("/api/v1/cash/movements?limit=1", headers=h).json()
-    assert set(one) == {"items", "stash"} and one["stash"] == 83.0
+    assert set(one) == {"items", "stash", "wallet"} and one["stash"] == 83.0
 
 
 def test_post_movement_wire_shape_is_unchanged(client, db, duo):
@@ -159,15 +152,15 @@ def test_summary_wire_shape_is_unchanged(client, db, duo):
     assert set(mine["wallet"]) == set(WALLET_TYPES)
     for k, v in mine["wallet"].items():
         assert _type(v) in WALLET_TYPES[k], (k, v)
-    assert mine["wallet"]["still_have"] == 7.0
+    assert mine["wallet"]["balance"] == 7.0
 
-    # Another member's wallet: put_back is left out (not null), still_have null.
+    # Another member's wallet: put_back is left out (not null), balance null.
     theirs = client.get(
         f"/api/v1/cash/summary?month=2026-01&member_id={duo.partner_id}", headers=h
     ).json()
     assert set(theirs) == {"month", "member_id", "stash", "wallet"}
     assert set(theirs["wallet"]) == set(WALLET_TYPES) - {"put_back"}
-    assert theirs["wallet"]["still_have"] is None
+    assert theirs["wallet"]["balance"] is None
     for k, v in theirs["wallet"].items():
         assert _type(v) in WALLET_TYPES[k], (k, v)
 
@@ -216,14 +209,11 @@ def test_wallets_hides_put_back_from_others(client, db, duo):
     assert body["stash"] == 70.0
     for m in body["members"]:
         assert {
-            "carried",
+            "balance",
             "taken",
             "put_back",
-            "still_have",
-            "spent",
             "logged",
             "outs",
-            "not_yet_logged",
         } <= set(m["wallet"])
         assert set(m) == {"member_id", "name", "is_me", "wallet"}
 
@@ -283,4 +273,4 @@ def test_wallets_totals_match_summary(client, db, crowd):
             for k, v in m["wallet"].items():
                 assert v == s["wallet"].get(k), (viewer, m["name"], k)
     mine = client.get(f"{WALLETS}?month=2026-01", headers=_bearer(crowd, a)).json()["members"][0]
-    assert mine["wallet"]["not_yet_logged"] == 20.0  # 120 - 10 - 15 - 75
+    assert mine["wallet"]["balance"] == 15.0  # the recount

@@ -37,7 +37,6 @@ it('the real reviewed statement: the reviewed line, and one row of every section
   expect((await section('Planned vs actual')).getByText('Gym')).toBeInTheDocument()
   expect((await section('Budgets that ran over')).getByText('Daily')).toBeInTheDocument()
   expect((await section('Bills that changed')).getByRole('link', { name: /Electricity was €84, usually €61/ })).toBeInTheDocument()
-  expect((await section('Cash not logged')).getByText('User1')).toBeInTheDocument()
   const cat = (await section('Categories above usual')).getByRole('link', { name: /Eating out/ })
   expect(cat).toHaveAttribute('href', expect.stringContaining(`/insights/category/${statement.categories_over[0].category_id}`))
   expect((await section('Biggest expenses')).getByText('IKEA')).toBeInTheDocument()
