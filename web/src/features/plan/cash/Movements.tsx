@@ -123,7 +123,7 @@ function DeleteSheet({ movement, describe: text, onClose }: {
         <div className="cash-del">
           <p className="cash-del__what">{text(movement)}{movement.movement_date ? ` · ${formatShortDate(movement.movement_date)}` : ''}</p>
           <p className="cash-del__ask">
-            {movement.transaction_id ? 'Delete this take? The expense stays.' : 'Delete this cash entry?'}
+            {movement.transaction_id ? `Delete this ${movement.kind === 'still_have' ? 'recount' : 'take'}? The expense stays.` : 'Delete this cash entry?'}
           </p>
           {error && <p className="ui-field__error" role="alert">{error}</p>}
         </div>

@@ -8,7 +8,6 @@ import { toTransactionPage } from '../../data/reads'
 import type { EntryOut, MatchOut } from '../../data/types'
 import { useFailedQueueRows } from '../../offline/useQueue'
 import { todayISO } from '../../ui/format'
-import { useCashWallets, useQueuedCashLogged } from '../plan/cash/hooks'
 import { PANTRY_ENABLED } from '../plan/pantry/enabled'
 import { useStockSummary } from '../plan/pantry/shoppingHooks'
 import { patchEntryEverywhere } from '../plan/entryPatch'
@@ -68,12 +67,6 @@ export function useAttention(): { items: AttentionItem[]; ready: boolean } {
   const upcoming = usePlanUpcoming().data
   const budgets = useBudgets().data
   const categories = useCategoriesVsUsual(today.slice(0, 7)).data
-  const wallets = useCashWallets(today.slice(0, 7)).data
-  const me = wallets?.members.find((m) => m.is_me)
-  // Cash already logged but still queued (offline) counts as logged: the row hides until the wallets catch up,
-  // and comes back if the server refuses the write (Cash final review m5).
-  const queuedCash = useQueuedCashLogged(today.slice(0, 7), me?.member_id)
-  const cashNotLogged = me && Math.max(0, Math.round((me.wallet.not_yet_logged - queuedCash) * 100) / 100)
   const stock = useStockSummary().data
   // Off: a summary cached while it was on must not keep the Home row alive.
   const pantryLow = PANTRY_ENABLED ? stock?.low_count : undefined
@@ -82,7 +75,7 @@ export function useAttention(): { items: AttentionItem[]; ready: boolean } {
   const dismissedBills = useDismissedBills()
   const review = useStatements().data?.review
   const input: AttentionInput = {
-    today, matches, overdue, upcoming, budgets, categories, cashNotLogged, pantryLow, failed, bills, dismissedBills, review,
+    today, matches, overdue, upcoming, budgets, categories, pantryLow, failed, bills, dismissedBills, review,
   }
   return { items: buildAttention(input), ready: attentionReady(input) }
 }

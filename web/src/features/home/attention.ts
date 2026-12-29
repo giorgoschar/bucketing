@@ -10,7 +10,6 @@ type AttentionVariant =
   | { kind: 'overdue'; key: string; entry: EntryOut }
   | { kind: 'missingAmount'; key: string; entry: EntryOut }
   | { kind: 'billChange'; key: string; bill: BillRow }
-  | { kind: 'cash'; key: string; amount: number }
   | { kind: 'pantry'; key: string; count: number }
   | { kind: 'budget'; key: string; row: BudgetRowOut }
   | { kind: 'category'; key: string; row: CategoryUsualOut }
@@ -21,7 +20,7 @@ export type AttentionItem = AttentionVariant & { also?: AttentionVariant[] }
 
 /** Spec §2.1: most urgent first. */
 export const ATTENTION_ORDER: AttentionVariant['kind'][] = [
-  'failed', 'overdue', 'monthReview', 'match', 'missingAmount', 'cash', 'billChange', 'budget', 'pantry', 'category',
+  'failed', 'overdue', 'monthReview', 'match', 'missingAmount', 'billChange', 'budget', 'pantry', 'category',
 ]
 export const ATTENTION_VISIBLE = 3
 
@@ -60,8 +59,6 @@ export interface AttentionInput {
   upcoming?: UpcomingDayOut[]
   budgets?: BudgetRowOut[]
   categories?: CategoryUsualOut[]
-  /** The viewer's own not-yet-logged cash this month (GET /cash/wallets); undefined when not cached. */
-  cashNotLogged?: number
   /** Pantry items running low (GET /stock/summary); undefined when not cached. Never holds back "All clear". */
   pantryLow?: number
   /** GET /insights/bills (spec §5.5); undefined when not cached, which hides the row without an error. */
@@ -74,7 +71,6 @@ export interface AttentionInput {
 }
 
 /** Below half a cent is nothing to log (cash spec §4.6). */
-export const CASH_EPS = 0.005
 
 export const BUDGET_WARN_PCT = 80
 export const MAX_CATEGORIES = 3
@@ -106,9 +102,6 @@ export function buildAttention(i: AttentionInput): AttentionItem[] {
     ...(i.bills ?? [])
       .filter((b) => b.change !== null && !i.dismissedBills?.has(b.change.entry_id))
       .map((bill): AttentionVariant => ({ kind: 'billChange', key: `bill:${bill.item_id}:${bill.change?.entry_id}`, bill })),
-    ...(i.cashNotLogged !== undefined && i.cashNotLogged > CASH_EPS
-      ? [{ kind: 'cash', key: 'cash', amount: i.cashNotLogged } satisfies AttentionVariant]
-      : []),
     ...(i.pantryLow !== undefined && i.pantryLow > 0
       ? [{ kind: 'pantry', key: 'pantry', count: i.pantryLow } satisfies AttentionVariant]
       : []),

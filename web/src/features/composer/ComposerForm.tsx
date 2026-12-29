@@ -210,7 +210,7 @@ export function ComposerForm({ initial, data, defaults, draftKey = 'new' }: {
     const fresh = initialNew({
       defaults, buckets: data.buckets, categories: data.categories, memberIds, meId: data.meId,
       householdCurrency: data.householdCurrency, type: s.type, today, clientId: crypto.randomUUID(),
-      cash: false, amount: null, take: null,
+      cash: false, amount: null,
     })
     dispatch({ type: 'replace', state: { ...fresh, date: s.date, bucketId: s.bucketId, paidBy: s.paidBy ?? fresh.paidBy } })
     setDup(null)
@@ -366,7 +366,7 @@ export function ComposerForm({ initial, data, defaults, draftKey = 'new' }: {
     : income
       ? `Save income ${spokenMoney(cents, s.currency)}`
       : `Save ${spokenMoney(cents, s.currency)}${bucketName ? ` to ${bucketName}` : ''}`
-  // The payer is you, and fixed, only while cash is taken from a wallet or the bank (took_cash needs you as payer).
+  // The payer is you, and fixed, only while cash is taken from the stash (took_cash needs you as payer).
   const payerLocked = s.mode === 'new' && !income && s.method === 'cash' && s.tookFrom !== 'none'
   const allowOwnShare = !income && data.members.length > 1 && s.tookFrom === 'none'
 

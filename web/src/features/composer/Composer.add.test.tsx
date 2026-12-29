@@ -47,7 +47,7 @@ it('the method list is Card, Cash, then the others', async () => {
   expect(names.slice(2).join()).toMatch(/Apple Pay.*Transfer.*Other/)
 })
 
-const took = () => within(screen.getByRole('group', { name: 'Took from' }))
+const took = () => within(screen.getByRole('group', { name: 'Paid from' }))
 const noCashPost = (api: { calls: { method: string; path: string }[] }) =>
   expect(api.calls.some((c) => c.method === 'POST' && c.path.startsWith('/api/v1/cash'))).toBe(false)
 
@@ -55,10 +55,10 @@ const noCashPost = (api: { calls: { method: string; path: string }[] }) =>
 it('picking Cash shows "Took from" on Not tracked, leaves the payer free, and sends no take', async () => {
   const { api } = await renderComposer('/new')
   await ready()
-  expect(screen.queryByRole('group', { name: 'Took from' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('group', { name: 'Paid from' })).not.toBeInTheDocument()
   await pickMethod('Cash')
-  await screen.findByRole('group', { name: 'Took from' })
-  expect(took().getByRole('button', { name: 'Not tracked' })).toHaveAttribute('aria-pressed', 'true')
+  await screen.findByRole('group', { name: 'Paid from' })
+  expect(took().getByRole('button', { name: 'My wallet' })).toHaveAttribute('aria-pressed', 'true')
   expect(screen.getByRole('button', { name: /^Payer:/ })).toBeInTheDocument()
   press('6')
   fireEvent.click(screen.getByRole('button', { name: /^Save 6 euro/ }))
@@ -70,15 +70,15 @@ it('picking Cash shows "Took from" on Not tracked, leaves the payer free, and se
   noCashPost(api)
 })
 
-it('picking Cash, then My wallet, takes once from the wallet and locks the payer to you', async () => {
+it('picking Cash, then My stash, takes once from the stash and locks the payer to you', async () => {
   const { api } = await renderComposer('/new')
   await ready()
   await pickMethod('Cash')
-  await screen.findByRole('group', { name: 'Took from' })
-  fireEvent.click(took().getByRole('button', { name: 'My wallet' }))
+  await screen.findByRole('group', { name: 'Paid from' })
+  fireEvent.click(took().getByRole('button', { name: 'My stash' }))
   expect(screen.getByLabelText('Payer: You')).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: /^Payer:/ })).not.toBeInTheDocument()
-  expect(await screen.findByText('Wallet: €50.00')).toBeInTheDocument()
+  expect(await screen.findByText('Stash: €50.00')).toBeInTheDocument()
   press('6')
   fireEvent.click(screen.getByRole('button', { name: /^Save 6 euro/ }))
   await screen.findByText('home screen')
@@ -86,13 +86,13 @@ it('picking Cash, then My wallet, takes once from the wallet and locks the payer
   expect(writes(api)[0].body).toMatchObject({ payment_method: 'cash', took_cash: true, take_from: 'stash', paid_by: 'u1' })
 })
 
-it('a payer picked before My wallet becomes you when the wallet is chosen', async () => {
+it('a payer picked before My stash becomes you when the stash is chosen', async () => {
   const { api } = await renderComposer('/new')
   await ready()
   fireEvent.click(screen.getByRole('button', { name: /^Payer:/ }))
   fireEvent.click(within(await screen.findByRole('dialog', { name: 'Payer' })).getByRole('button', { name: /Maria/ }))
   await pickMethod('Cash')
-  fireEvent.click(took().getByRole('button', { name: 'My wallet' }))
+  fireEvent.click(took().getByRole('button', { name: 'My stash' }))
   press('6')
   fireEvent.click(screen.getByRole('button', { name: /^Save 6 euro/ }))
   await screen.findByText('home screen')
@@ -100,11 +100,12 @@ it('a payer picked before My wallet becomes you when the wallet is chosen', asyn
 })
 
 // Fix round 1, finding 2: the payer is locked only while a take is tracked.
-it('Cash with Not tracked lets Maria be the payer; My wallet then Not tracked frees the chip again', async () => {
+it('Cash from a wallet lets Maria be the payer; My stash then My wallet frees the chip again', async () => {
   const { api } = await renderComposer('/new?mode=cash')
   await ready()
+  fireEvent.click(took().getByRole('button', { name: 'My stash' }))
   expect(screen.getByLabelText('Payer: You')).toBeInTheDocument()
-  fireEvent.click(took().getByRole('button', { name: 'Not tracked' }))
+  fireEvent.click(took().getByRole('button', { name: 'My wallet' }))
   fireEvent.click(await screen.findByRole('button', { name: /^Payer:/ }))
   fireEvent.click(within(await screen.findByRole('dialog', { name: 'Payer' })).getByRole('button', { name: /Maria/ }))
   press('6')
@@ -113,13 +114,13 @@ it('Cash with Not tracked lets Maria be the payer; My wallet then Not tracked fr
   expect(writes(api)[0].body).toMatchObject({ payment_method: 'cash', took_cash: false, paid_by: 'u2' })
 })
 
-it('Cash pre-selected from the last entry is Not tracked and sends no take', async () => {
+it('Cash pre-selected from the last entry is from the wallet and sends no take', async () => {
   const { api } = await renderComposer('/new', {
     defaults: { ...DEFAULTS, last: { ...DEFAULTS.last, payment_method: 'cash' } },
   })
   await ready()
   expect(screen.getByRole('button', { name: 'Method: Cash. Change' })).toBeInTheDocument()
-  expect(took().getByRole('button', { name: 'Not tracked' })).toHaveAttribute('aria-pressed', 'true')
+  expect(took().getByRole('button', { name: 'My wallet' })).toHaveAttribute('aria-pressed', 'true')
   press('4')
   fireEvent.click(screen.getByRole('button', { name: /^Save 4 euro/ }))
   await screen.findByText('home screen')
@@ -127,41 +128,31 @@ it('Cash pre-selected from the last entry is Not tracked and sends no take', asy
   expect(writes(api)[0].body).not.toHaveProperty('take_from')
 })
 
-it('?mode=cash is the wallet take with the payer locked, as before', async () => {
+it('cash is paid from your wallet by default, shows what is in it, and records no take', async () => {
   const { api } = await renderComposer('/new?mode=cash&amount=6')
   await ready()
+  expect(took().getAllByRole('button').map((b) => b.textContent)).toEqual(['My wallet', 'My stash'])
   expect(took().getByRole('button', { name: 'My wallet' })).toHaveAttribute('aria-pressed', 'true')
+  expect(await screen.findByText('Wallet: €30.00')).toBeInTheDocument()
   fireEvent.click(await screen.findByRole('button', { name: /^Save 6 euro/ }))
   await screen.findByText('home screen')
-  expect(writes(api)[0].body).toMatchObject({ payment_method: 'cash', took_cash: true, take_from: 'stash', paid_by: 'u1' })
+  expect(writes(api)[0].body).toMatchObject({ payment_method: 'cash', took_cash: false, paid_by: 'u1' })
+  expect(writes(api)[0].body).not.toHaveProperty('take_from')
 })
 
 it('choosing Cash, then another method, takes the control away and sends no take', async () => {
   const { api } = await renderComposer('/new')
   await ready()
   await pickMethod('Cash')
-  await screen.findByRole('group', { name: 'Took from' })
-  fireEvent.click(took().getByRole('button', { name: 'My wallet' }))
+  await screen.findByRole('group', { name: 'Paid from' })
+  fireEvent.click(took().getByRole('button', { name: 'My stash' }))
   await pickMethod('Transfer')
-  expect(screen.queryByRole('group', { name: 'Took from' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('group', { name: 'Paid from' })).not.toBeInTheDocument()
   expect(screen.getByRole('button', { name: /^Payer:/ })).toBeInTheDocument()
   press('4')
   fireEvent.click(screen.getByRole('button', { name: /^Save 4 euro/ }))
   await screen.findByText('home screen')
   expect(writes(api)[0].body).toMatchObject({ payment_method: 'transfer', took_cash: false })
-})
-
-it('?mode=cash&take=none keeps "Not tracked" and picking Cash again does not reset it', async () => {
-  const { api } = await renderComposer('/new?mode=cash&take=none&amount=12')
-  await ready()
-  expect(took().getByRole('button', { name: 'Not tracked' })).toHaveAttribute('aria-pressed', 'true')
-  await pickMethod('Cash')
-  expect(took().getByRole('button', { name: 'Not tracked' })).toHaveAttribute('aria-pressed', 'true')
-  fireEvent.click(screen.getByRole('button', { name: /^Save 12 euro/ }))
-  await screen.findByText('home screen')
-  expect(writes(api)).toHaveLength(1)
-  expect(writes(api)[0].body).toMatchObject({ payment_method: 'cash', took_cash: false })
-  expect(api.calls.some((c) => c.method === 'POST' && c.path.startsWith('/api/v1/cash'))).toBe(false)
 })
 
 it('a missing budget turns the chip amber, shows no second line, and stays Save\'s description', async () => {
@@ -177,10 +168,11 @@ it('a missing budget turns the chip amber, shows no second line, and stays Save\
   expect(document.querySelector('.composer__problem')).toBeNull()
 })
 
-it('other reasons (a rate, the wallet) still show as a line', async () => {
+it('other reasons (a rate, the stash) still show as a line', async () => {
   await renderComposer('/new?mode=cash&amount=60')
   await ready()
-  expect(await screen.findByText('Your wallet has €50.00')).toHaveClass('composer__problem')
+  fireEvent.click(took().getByRole('button', { name: 'My stash' }))
+  expect(await screen.findByText('Your stash has €50.00')).toHaveClass('composer__problem')
 })
 
 it('the currency is in More only, unless a foreign entry or a recent foreign entry is in play', async () => {

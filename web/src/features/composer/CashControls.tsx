@@ -1,13 +1,12 @@
 import { type Dispatch, useEffect } from 'react'
 import { Segmented } from './bridge'
 import { formatCents } from './currencies'
-import { useStash } from './hooks/useComposerData'
+import { useCashBalances } from './hooks/useComposerData'
 import type { Action, ComposerState, TookFrom } from './state'
 
 const OPTIONS = [
-  { value: 'none', label: 'Not tracked' },
-  { value: 'stash', label: 'My wallet' },
-  { value: 'bank', label: 'Bank/ATM' },
+  { value: 'none', label: 'My wallet' },
+  { value: 'stash', label: 'My stash' },
 ] as const
 
 export interface CashControlsProps {
@@ -18,23 +17,23 @@ export interface CashControlsProps {
   onStash: (cents: number | null) => void
 }
 
-/** Method Cash: where the cash came from. "My wallet" shows (and checks against) the wallet balance. */
+/** Method Cash: paid from the wallet (default) or straight from the stash, with what is in it now. */
 export function CashControls({ s, dispatch, meId, householdCurrency, onStash }: CashControlsProps) {
+  const { stash, wallet } = useCashBalances()
+  const fromStash = s.tookFrom === 'stash'
+  useEffect(() => {
+    onStash(fromStash ? stash : null)
+    return () => onStash(null)
+  }, [fromStash, stash, onStash])
+  // The wallet shown is yours: nothing to say when someone else pays from theirs.
+  const shown = fromStash ? stash : s.paidBy === meId ? wallet : null
   return (
     <div className="composer__cash">
-      <Segmented<TookFrom> label="Took from" options={OPTIONS} value={s.tookFrom}
+      <Segmented<TookFrom> label="Paid from" options={OPTIONS} value={s.tookFrom}
         onChange={(value) => dispatch({ type: 'setTookFrom', value, meId })} />
-      {s.tookFrom === 'stash' && <WalletLine householdCurrency={householdCurrency} onStash={onStash} />}
+      {shown !== null && (
+        <p className="composer__wallet">{`${fromStash ? 'Stash' : 'Wallet'}: ${formatCents(shown, householdCurrency)}`}</p>
+      )}
     </div>
   )
-}
-
-function WalletLine({ householdCurrency, onStash }: { householdCurrency: string; onStash: (cents: number | null) => void }) {
-  const stash = useStash()
-  useEffect(() => {
-    onStash(stash)
-    return () => onStash(null)
-  }, [stash, onStash])
-  if (stash === null) return null
-  return <p className="composer__wallet">{`Wallet: ${formatCents(stash, householdCurrency)}`}</p>
 }

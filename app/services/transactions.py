@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 from app.core.clock import utcnow_naive
 from app.models import (
     BillOccurrence,
+    CashKind,
     CashMovement,
     Household,
     HouseholdMember,
@@ -94,6 +95,7 @@ def delete_transaction(db: Session, txn: Transaction, uploads_dir: str | None = 
     # A take made for the expense ("I took this from my stash") goes with it.
     db.query(CashMovement).filter(
         CashMovement.transaction_id == txn.id,
+        CashMovement.kind == CashKind.take.value,
         CashMovement.active(),
     ).update({CashMovement.deleted_at: txn.deleted_at}, synchronize_session=False)
     # A deleted payment puts its entry back to expected (spec §3.3).
@@ -222,6 +224,7 @@ def create_transaction(
     is_shared: bool = False,
     uploads_dir: str | None = None,
     ingest_token_id: str | None = None,
+    recount: CashMovement | None = None,
 ) -> Transaction:
     """Create a transaction (and its splits/receipt) from validated input.
 
@@ -239,7 +242,8 @@ def create_transaction(
     income" on (HTTP 400), or it would never be counted. A fuel expense's
     litres are worked out here from its price (app.services.fuel).
     ``ingest_token_id`` marks an expense an Apple Pay token created; it is
-    written in this same commit.
+    written in this same commit. ``recount`` is the wallet recount this expense
+    accounts for (app.services.cash.recount_and_spend_rest), linked likewise.
     """
     uploads_dir = uploads_dir or UPLOADS_DIR
     if bucket is None and data.type != TransactionType.income:
@@ -317,6 +321,8 @@ def create_transaction(
         db.flush()
         for s in splits:
             db.add(TransactionSplit(transaction_id=txn.id, user_id=s.user_id, amount=s.amount))
+        if recount is not None:
+            recount.transaction_id = txn.id
         if took_cash:
             # "I took this from my stash": the matching take, linked, in the
             # same database transaction (see app.services.cash).

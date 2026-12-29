@@ -197,13 +197,13 @@ def test_totals_agree_with_insights_including_cash_outs_and_hidden_income(client
     add_movement(db, hh.household_id, hh.user_id, PUT_BACK, D("5"), "EUR", date(2026, 9, 5))
     add_movement(db, hh.household_id, flat.id, TAKE, D("60"), "EUR", date(2026, 9, 3))
     add_movement(db, hh.household_id, flat.id, STILL_HAVE, D("20"), "EUR", date(2026, 9, 28))
-    _txn(db, hh, 25, date(2026, 10, 2), payment_method="cash")  # uses up September's cash
+    _txn(db, hh, 25, date(2026, 10, 2), payment_method="cash")
     db.commit()
     s = client.get(f"{URL}/2026-09", headers=headers).json()["totals"]
     flt = InsightFilters(preset="custom", start_date="2026-09-01", end_date="2026-09-30")
     data = build_insights(db, hh.household_id, flt)
     assert s["in"] == 3000.0  # the hidden-bucket income is not income
-    assert s["out"] == float(data["in_out"]["out"]) > 33.0 + 10 * 0.9
+    assert s["out"] == float(data["in_out"]["out"]) == 33.0 + 10 * 0.9
     assert (s["in"], s["net"]) == (float(data["in_out"]["in"]), float(data["in_out"]["net"]))
     row = next(
         r
@@ -311,10 +311,9 @@ def test_money_is_json_numbers_and_categories_over_carry_amount(client, db, api)
         assert all(number(row[k]) for k in ("budget", "spent", "over"))
     for row in stmt["bills_changed"]:
         assert all(number(row[k]) for k in ("amount", "usual", "pct"))
-    assert all(number(r["not_yet_logged"]) for r in stmt["cash"])
     assert all(number(r["amount"]) and number(r["usual"]) for r in stmt["categories_over"])
     assert all(number(r["amount"]) for r in stmt["biggest"])
-    assert stmt["budgets_over"] and stmt["bills_changed"] and stmt["cash"] and stmt["biggest"]
+    assert stmt["budgets_over"] and stmt["bills_changed"] and stmt["biggest"]
     assert stmt["categories_over"] and stmt["planned"]["open"]
     listing = client.get(URL, headers=headers).json()
     assert all(number(m[k]) for m in listing["months"] for k in ("in", "out", "net"))

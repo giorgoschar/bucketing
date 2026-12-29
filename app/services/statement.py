@@ -8,7 +8,6 @@ passed in; nothing here reads the clock.
 
 import re
 from datetime import date
-from decimal import Decimal
 
 from sqlalchemy import and_, exists, func
 from sqlalchemy.exc import IntegrityError
@@ -20,7 +19,6 @@ from app.models import (
     BillOccurrence,
     CashMovement,
     Category,
-    HouseholdMember,
     ItemDirection,
     MonthReview,
     OccurrenceStatus,
@@ -31,7 +29,7 @@ from app.models import (
 )
 from app.services.bill_change import assess_item, entry_points_by_item
 from app.services.budgets import monthly_overruns
-from app.services.cash import WALLET_KINDS, wallet_summaries
+from app.services.cash import WALLET_KINDS
 from app.services.insights import _month_range, in_out_by_month
 from app.services.money import base_amount_expr
 from app.services.planning import list_entries
@@ -41,7 +39,6 @@ REVIEW_DAYS = 5  # days 1 to 5 of a month review the month before it
 OPEN_LIMIT = 50
 BIGGEST_LIMIT = 5
 LIST_LIMIT = 120
-UNLOGGED_MIN = Decimal("0.005")
 
 _MONTH = re.compile(r"(\d{4})-(\d{2})", re.ASCII)
 
@@ -287,32 +284,6 @@ def _bills_changed(db: Session, household_id: str, year: int, month: int) -> lis
     return rows
 
 
-def _cash(db: Session, household_id: str, year: int, month: int, viewer_id: str | None) -> list:
-    start, end = _month_range(year, month)
-    members = (
-        db.query(User.id, User.display_name)
-        .join(HouseholdMember, HouseholdMember.user_id == User.id)
-        .filter(HouseholdMember.household_id == household_id)
-        .all()
-    )
-    if not members:
-        return []
-    wallets = wallet_summaries(
-        db, household_id, [m.id for m in members], start, end, viewer_id=viewer_id
-    )
-    rows = [
-        {
-            "member_id": m.id,
-            "name": m.display_name,
-            "not_yet_logged": wallets[m.id]["not_yet_logged"],
-        }
-        for m in members
-        if wallets[m.id]["not_yet_logged"] > UNLOGGED_MIN
-    ]
-    rows.sort(key=lambda r: (r["name"], r["member_id"]))
-    return rows
-
-
 def _biggest(db: Session, household_id: str, year: int, month: int) -> list[dict]:
     start, end = _month_range(year, month)
     rows = (
@@ -388,7 +359,6 @@ def build_statement(
         "planned": _planned(db, household_id, year, month, today),
         "budgets_over": monthly_overruns(db, household_id, year, month),
         "bills_changed": _bills_changed(db, household_id, year, month),
-        "cash": _cash(db, household_id, year, month, viewer_id),
         "categories_over": _categories_over(db, household_id, year, month),
         "biggest": _biggest(db, household_id, year, month),
     }

@@ -40,12 +40,12 @@ it('a changed bill shows "Electricity was €84, usually €61" with See why, af
   expect(router.state.location.pathname).toBe('/insights/bills/i1')
 })
 
-it('sits after the cash row (pure order, spec §2.1)', () => {
+it('sits after the missing amount (pure order, spec §2.1)', () => {
   const order = buildAttention({
-    today: '2026-10-07', failed: [], cashNotLogged: 12, bills: [changed],
+    today: '2026-10-07', failed: [], bills: [changed],
     upcoming: [day('2026-10-09', [entry({ item_id: 'i2', estimated: true })], 0)],
   }).map((i) => i.kind)
-  expect(order).toEqual(['missingAmount', 'cash', 'billChange'])
+  expect(order).toEqual(['missingAmount', 'billChange'])
 })
 
 it('only items with a change make a row, and a dismissed entry makes none', () => {

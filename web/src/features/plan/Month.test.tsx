@@ -28,7 +28,7 @@ it('shows Net (projected), the in/out table and the lines kept out of Net', asyn
   expect(fixed).toHaveTextContent('Out · Fixed€600€239€839')
   expect(screen.getByRole('rowheader', { name: 'In' }).closest('tr')).toHaveTextContent('In€3,150€1,500€4,650')
   expect(screen.getByText(/Trips & events/)).toHaveTextContent('Trips & events: €410.00')
-  expect(screen.getByText(/Cash not yet logged/)).toHaveTextContent('Cash not yet logged: €45.00')
+  expect(screen.getByText(/Cash out/)).toHaveTextContent('Old “Cash out” entries: €45.00')
 })
 
 it('bucket rows expand to budget, so far and projected; a missing budget says so', async () => {

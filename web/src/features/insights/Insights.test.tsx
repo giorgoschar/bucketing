@@ -84,7 +84,7 @@ describe('Insights', () => {
   })
 
   it('an empty period links to the previous one when it had spending', () => {
-    hooks.useInsights.mockReturnValue(query(makeInsights({ total_spent: 0, in_out: { in: 0, out: 0, logged: 0, cash_not_logged: 0, net: 0 }, kpis: { ...makeInsights().kpis, count: 0, total: 0, previous_total: 900 } })))
+    hooks.useInsights.mockReturnValue(query(makeInsights({ total_spent: 0, in_out: { in: 0, out: 0, net: 0 }, kpis: { ...makeInsights().kpis, count: 0, total: 0, previous_total: 900 } })))
     renderAt('/insights')
     expect(screen.getByText('No spending in this period')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'See the previous period' }))

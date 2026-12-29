@@ -41,9 +41,8 @@ describe('toCreateBody: one test per row of the spec §4.10 field map', () => {
     const splits = [{ user_id: 'u1', amount: '3.00' }, { user_id: 'u2', amount: '1.10' }]
     expect(toCreateBody(expense({ ownShare: true, paidBy: null, splits }), CTX)).toMatchObject({ payer_mode: 'own_share', paid_by: null, splits })
   })
-  it('cash from wallet: took_cash and take_from stash; bank; not tracked sends neither', () => {
+  it('cash from the stash: took_cash and take_from stash; from the wallet sends neither', () => {
     expect(toCreateBody(expense({ method: 'cash', tookFrom: 'stash', cashMode: true }), CTX)).toMatchObject({ payment_method: 'cash', took_cash: true, take_from: 'stash' })
-    expect(toCreateBody(expense({ method: 'cash', tookFrom: 'bank' }), CTX)).toMatchObject({ took_cash: true, take_from: 'bank' })
     const none = toCreateBody(expense({ method: 'cash', tookFrom: 'none' }), CTX)
     expect(none.took_cash).toBe(false)
     expect(none).not.toHaveProperty('take_from')
@@ -127,14 +126,14 @@ describe('validate', () => {
     const ok = [{ user_id: 'u1', amount: '2.05' }, { user_id: 'u2', amount: '2.04' }]
     expect(validate(expense({ ownShare: true, paidBy: null, splits: ok }), V).ok).toBe(true)
   })
-  it('my wallet: blocked above a known stash (converted), allowed when the stash is unknown', () => {
+  it('my stash: blocked above a known stash (converted), allowed when the stash is unknown', () => {
     const s = expense({ amount: '60', method: 'cash', tookFrom: 'stash', cashMode: true })
-    expect(validate(s, { ...V, stashCents: 5000 }).problems.wallet).toBe('Your wallet has €50.00')
+    expect(validate(s, { ...V, stashCents: 5000 }).problems.stash).toBe('Your stash has €50.00')
     expect(validate(s, V).ok).toBe(true)
     expect(validate({ ...s, currency: 'GBP', rate: '0.8' }, { ...V, stashCents: 5000 }).ok).toBe(true) // £60 at 0.8 = €48
   })
   it('cash taken must be paid by you (Review Focus 4)', () => {
-    expect(validate(expense({ method: 'cash', tookFrom: 'bank', paidBy: 'u2' }), V).problems.payer).toBe('Cash taken must be paid by you')
+    expect(validate(expense({ method: 'cash', tookFrom: 'stash', paidBy: 'u2' }), V).problems.payer).toBe('Cash taken must be paid by you')
     expect(validate(expense({ method: 'cash', tookFrom: 'none', paidBy: 'u2' }), V).ok).toBe(true)
   })
 })
@@ -171,15 +170,15 @@ describe('editing the amount of a stored split (I1)', () => {
   })
 })
 
-describe('a tracked wallet take is pinned like cash mode', () => {
-  const walletCash = () => reduce(reduce(expense({ amount: '6' }), { type: 'pickMethod', method: 'cash' }), { type: 'setTookFrom', value: 'stash', meId: 'u1' })
-  it('Cash pre-selected (not picked by hand), then My wallet: a category that remembers Card keeps Cash and the take, and the body carries the one take', () => {
+describe('cash from the stash is pinned like cash mode', () => {
+  const stashCash = () => reduce(reduce(expense({ amount: '6' }), { type: 'pickMethod', method: 'cash' }), { type: 'setTookFrom', value: 'stash', meId: 'u1' })
+  it('Cash pre-selected (not picked by hand), then My stash: a category that remembers Card keeps Cash and the take, and the body carries the one take', () => {
     const s = reduce(reduce(expense({ amount: '6', method: 'cash' }), { type: 'setTookFrom', value: 'stash', meId: 'u1' }), { type: 'pickCategory', id: 'c-x', remembered: { payment_method: 'card' } })
     expect(s).toMatchObject({ method: 'cash', tookFrom: 'stash' })
     expect(toCreateBody(s, CTX)).toMatchObject({ payment_method: 'cash', took_cash: true, take_from: 'stash', paid_by: 'u1' })
   })
   it('a category that remembers the other member keeps you as payer and Save enabled', () => {
-    const s = reduce(walletCash(), { type: 'pickCategory', id: 'c-x', remembered: { paid_by: 'u2' } })
+    const s = reduce(stashCash(), { type: 'pickCategory', id: 'c-x', remembered: { paid_by: 'u2' } })
     expect(s.paidBy).toBe('u1')
     expect(validate(s, V).ok).toBe(true)
   })

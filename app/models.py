@@ -72,8 +72,8 @@ class CashKind(str, enum.Enum):
 
     ``stash_in``: cash added to the member's own stash. ``take``: cash into
     their wallet, from a stash (``stash_owner_id``) or the bank (NULL).
-    ``put_back``: wallet back into their own stash. ``still_have``: what was
-    in their wallet on that date. ``out``: legacy, no longer offered: cash
+    ``put_back``: wallet back into their own stash. ``still_have``: a recount,
+    what was in their wallet then. ``out``: legacy, no longer offered: cash
     that left the wallet without a logged expense. ``stash_count``: a
     recount of the member's own stash, stored as the signed correction
     (counted minus the balance then), so it may be negative or zero.
@@ -469,7 +469,8 @@ class CashMovement(Base):
     ``user_id`` is whose stash or wallet it is (for a ``take``: the taker's
     wallet). ``stash_owner_id`` is the stash a ``take`` came out of, NULL for
     the bank. ``transaction_id`` links a ``take`` to the cash expense it was
-    taken for ("I took this from my stash"). Amounts are in the household
+    taken for ("I took this from my stash"), or a ``still_have`` to the expense
+    for what it found missing. Amounts are in the household
     currency. Soft-deleted.
     """
 

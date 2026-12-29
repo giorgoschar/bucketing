@@ -101,12 +101,11 @@ def insights(
         # Includes cash spending; logged_total is the expenses alone.
         "total_spent": summary["total_spent"],
         "logged_total": summary["logged_total"],
-        "cash_not_logged": summary["cash_not_logged"],
         "cash_outs": summary["cash_outs"],
         "income_total": data["income_total"],
         "bills_due_total": data["bills_due"],
         "net": data["net"],
-        # In / Out (logged + not-yet-logged cash) / Net for the period.
+        # In / Out / Net for the period.
         "in_out": data["in_out"],
         # `months` (6, 12 or 24) calendar months to this one, oldest first; ignores the period (2d §7.3).
         "monthly_in_out": data["monthly_in_out"],

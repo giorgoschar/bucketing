@@ -27,7 +27,7 @@ export interface Txn {
   created_at: string | null
   splits: TxnSplit[]
 }
-export interface CashMovements { items: unknown[]; stash: number }
+export interface CashMovements { items: unknown[]; stash: number; wallet?: number }
 /** 2d's GET /settings/category-rules row; 2b reads only these three fields. */
 export interface Rule { id: string; pattern: string; category_id: string }
 /** POST /api/v1/transactions/scan/qr (B1); kept local so the pure modules do not need generated types. */

@@ -210,7 +210,6 @@ def test_count_changes_neither_wallet_nor_insights(client, db, duo):
         return (
             mine["wallet"],
             feb["wallet"],
-            ins["summary"]["cash_not_logged"],
             ins["kpis"]["total"],
         )
 
@@ -219,7 +218,6 @@ def test_count_changes_neither_wallet_nor_insights(client, db, duo):
     assert _count(client, duo, "300").status_code == 201
     assert _count(client, duo, "0").status_code == 201
     assert snapshot() == before
-    assert before[2] == D("70.00")
     assert stash_before == D("150.00") and _balance(db, duo) == D("0.00")
 
 

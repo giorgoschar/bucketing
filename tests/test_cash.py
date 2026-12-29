@@ -60,21 +60,22 @@ def test_wallet_per_member(db, make_household):
     )
     add_movement(db, hh.household_id, hh.user_id, "put_back", D("50.25"), "EUR", date(2026, 7, 2))
     add_movement(db, hh.household_id, m.id, "take", D("40"), "EUR", date(2026, 7, 3))
-    assert wallet_summary(db, hh.household_id, hh.user_id, *JULY)["not_yet_logged"] == D("149.75")
-    assert wallet_summary(db, hh.household_id, m.id, *JULY)["not_yet_logged"] == D("40.00")
+    assert wallet_summary(db, hh.household_id, hh.user_id, *JULY, viewer_id=hh.user_id)[
+        "balance"
+    ] == D("149.75")
+    assert wallet_summary(db, hh.household_id, m.id, *JULY, viewer_id=m.id)["balance"] == D("40.00")
     assert stash_balance(db, hh.household_id, hh.user_id) == D("50.25")
 
 
-def test_verification_cash_expense_reduces_not_yet_logged(db, make_household):
-    """Take 200, 30 cash expense -> taken 200, logged 30, not yet logged 170;
+def test_cash_expense_comes_out_of_the_wallet(db, make_household):
+    """Take 200, 30 cash expense -> taken 200, logged 30, 170 in the wallet;
     a card expense does not count."""
     hh = make_household()
     add_movement(db, hh.household_id, hh.user_id, "take", D("200"), "EUR", date(2026, 7, 1))
     _cash_expense(db, hh, hh.user_id, D("30"))
     _cash_expense(db, hh, hh.user_id, D("99"), method="card")  # not cash: ignored
     w = wallet_summary(db, hh.household_id, hh.user_id, *JULY, viewer_id=hh.user_id)
-    assert (w["taken"], w["spent"], w["logged"], w["outs"], w["not_yet_logged"]) == (
-        D("200.00"),
+    assert (w["taken"], w["logged"], w["outs"], w["balance"]) == (
         D("200.00"),
         D("30.00"),
         D("0.00"),
@@ -93,11 +94,11 @@ def test_summary_math_ranges_and_deleted(db, make_household):
     other = _add_member(db, hh.household_id, "cashc")
     db.commit()
     _cash_expense(db, hh, other.id, D("77"))  # someone else's: excluded
-    w = wallet_summary(db, hh.household_id, hh.user_id, *JULY)
+    w = wallet_summary(db, hh.household_id, hh.user_id, *JULY, viewer_id=hh.user_id)
     assert w["taken"] == D("300.00")
     assert w["outs"] == D("20.00")
     assert w["logged"] == D("60.00")
-    assert w["not_yet_logged"] == D("220.00")
+    assert w["balance"] == D("1219.00")  # June's take too
 
 
 def test_cash_expenses_use_base_amount(db, make_household):
@@ -158,7 +159,7 @@ def test_api_add_list_summary_delete(client, db, api):  # noqa: F811
     r = client.get(f"/api/v1/cash/summary?month={today:%Y-%m}", headers=headers)
     assert r.status_code == 200, r.text
     me = r.json()["wallet"]
-    assert (me["taken"], me["logged"], me["not_yet_logged"]) == (200.0, 30.0, 170.0)
+    assert (me["taken"], me["logged"], me["balance"]) == (200.0, 30.0, 170.0)
     assert client.delete(f"/api/v1/cash/movements/{mid}", headers=headers).status_code == 204
     assert client.get("/api/v1/cash/movements", headers=headers).json()["items"] == []
     assert client.delete(f"/api/v1/cash/movements/{mid}", headers=headers).status_code == 404
@@ -308,4 +309,4 @@ def test_me_page_links_and_shows_wallet(client, authed, db):
     add_movement(db, authed.household_id, authed.user_id, "take", D("200"), "EUR", local_today())
     r = client.get("/me")
     assert r.status_code == 200
-    assert "/cash" in r.text and "not yet logged" in r.text.lower()
+    assert "/cash" in r.text and "€200.00" in r.text

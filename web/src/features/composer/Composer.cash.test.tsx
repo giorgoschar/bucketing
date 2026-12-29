@@ -22,12 +22,14 @@ function seeded() {
 }
 const stale = (client: ReturnType<typeof testQueryClient>) => CASH.map((k) => client.getQueryState(k)?.isInvalidated)
 
-it('a cash save invalidates cashWallets, cashMovements and cashStash', async () => {
+it('a cash save invalidates cashWallets and cashMovements, and refetches the balances on screen', async () => {
   const client = seeded()
-  await renderComposer('/new?mode=cash&take=none&amount=12', { client })
+  const { api } = await renderComposer('/new?mode=cash&amount=12', { client })
   fireEvent.click(await screen.findByRole('button', { name: /^Save 12 euro/ }))
   await screen.findByText('home screen')
-  await waitFor(() => expect(stale(client)).toEqual([true, true, true]))
+  await waitFor(() => expect(stale(client).slice(0, 2)).toEqual([true, true]))
+  const at = (method: string, path: string) => api.calls.map((c) => `${c.method} ${c.path}`).lastIndexOf(`${method} ${path}`)
+  await waitFor(() => expect(at('GET', '/api/v1/cash/movements')).toBeGreaterThan(at('POST', '/api/v1/transactions')))
 })
 
 it('a card save leaves the cash reads alone', async () => {

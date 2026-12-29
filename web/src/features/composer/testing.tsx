@@ -60,7 +60,7 @@ export function baseRoutes(): Record<string, unknown> {
     'GET /api/v1/settings/categories': CATEGORIES,
     'GET /api/v1/settings/household': HOUSEHOLD,
     'GET /api/v1/transactions': { total: 2, page: 1, page_size: 200, items: [{ ...TXN, merchant: 'Coffee Island' }, { ...TXN, id: 't8', merchant: 'Coffeeway' }] },
-    'GET /api/v1/cash/movements': { items: [], stash: 50 },
+    'GET /api/v1/cash/movements': { items: [], stash: 50, wallet: 30 },
     'GET /api/v1/transactions/check-duplicate': { duplicates: [] },
     'POST /api/v1/transactions': () => created(),
   }

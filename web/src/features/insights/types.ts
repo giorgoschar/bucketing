@@ -19,9 +19,8 @@ export interface InsightsData {
   end_date: string | null
   total_spent: number
   logged_total: number
-  cash_not_logged: number
   income_total: number
-  in_out: { in: number; out: number; logged: number; cash_not_logged: number; net: number }
+  in_out: { in: number; out: number; net: number }
   kpis: {
     total: number; count: number; avg_per_month: number
     // Optional: a copy saved on the device before these shipped lacks them.
@@ -43,7 +42,6 @@ export interface InsightsData {
   fuel: FuelData | null
 }
 
-export const CASH_NOT_LOGGED = '__cash_not_logged__'
 export const UNCATEGORISED = 'uncategorised'
 
 export interface InsightFilters { bucketIds: string[]; categoryIds: string[] }

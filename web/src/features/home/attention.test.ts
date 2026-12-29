@@ -51,11 +51,11 @@ it('pins the whole order: swapping any two neighbouring kinds fails', () => {
     overdue: [entry({ id: 'o', item_id: 'io', overdue: true, due_date: '2026-10-01' })],
     upcoming: [day('2026-10-09', [entry({ id: 'm', item_id: 'im', estimated: true })], 0)],
     bills: [billRow({ item_id: 'ib', change: change({ entry_id: 'b' }) })],
-    cashNotLogged: 5, pantryLow: 2,
+    pantryLow: 2,
     budgets: [budgetRow({ pct: 90 })], categories: [categoryUsual()],
   })
   expect(rows.map((r) => r.kind)).toEqual([
-    'failed', 'overdue', 'monthReview', 'match', 'missingAmount', 'cash', 'billChange', 'budget', 'pantry', 'category',
+    'failed', 'overdue', 'monthReview', 'match', 'missingAmount', 'billChange', 'budget', 'pantry', 'category',
   ])
 })
 
@@ -74,21 +74,10 @@ it('the overdue window runs from the first of last month to yesterday', () => {
   expect(overdueWindow('2026-01-01')).toEqual({ from: '2025-12-01', to: '2025-12-31' })
 })
 
-// Plan › Cash §4.6: the viewer's own not-yet-logged cash this month.
-it('cash not logged sits after the match and before budget', () => {
-  const keys = buildAttention(full({ cashNotLogged: 45 })).map((i) => i.key)
-  expect(keys.slice(3, 6)).toEqual(['match:m1', 'cash', 'budget:b2'])
-  expect(buildAttention(full({ cashNotLogged: 45 })).find((i) => i.kind === 'cash')).toMatchObject({ amount: 45 })
-})
-
-it.each([0.004, 0, undefined])('no cash row at %s', (cashNotLogged) => {
-  expect(buildAttention(full({ cashNotLogged })).some((i) => i.kind === 'cash')).toBe(false)
-})
-
 // Plan › Pantry §4.7: "N pantry items running low", after budget and before category.
 it('pantry sits after budget and before category', () => {
-  const items = buildAttention(full({ cashNotLogged: 45, pantryLow: 3 }))
-  expect(items.map((i) => i.key).slice(5, 8)).toEqual(['budget:b2', 'pantry', 'category:c1'])
+  const items = buildAttention(full({ pantryLow: 3 }))
+  expect(items.map((i) => i.key).slice(4, 7)).toEqual(['budget:b2', 'pantry', 'category:c1'])
   expect(items.find((i) => i.kind === 'pantry')).toMatchObject({ count: 3 })
 })
 

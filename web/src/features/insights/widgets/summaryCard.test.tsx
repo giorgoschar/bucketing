@@ -15,7 +15,7 @@ const THIS = { preset: 'this_month' as const }
 const MARIA = [{ user_id: 'm', role: 'member', display_name: 'Maria P', username: 'maria', avatar_color: null }]
 const base = { data: makeInsights(), period: THIS, lens: 'household', members: [] as typeof MARIA }
 const wrap = (ui: ReactNode) => render(<MemoryRouter>{ui}</MemoryRouter>)
-const EMPTY = makeInsights({ total_spent: 0, in_out: { in: 0, out: 0, logged: 0, cash_not_logged: 0, net: 0 }, kpis: { ...makeInsights().kpis, count: 0, total: 0, savings_rate: null } })
+const EMPTY = makeInsights({ total_spent: 0, in_out: { in: 0, out: 0, net: 0 }, kpis: { ...makeInsights().kpis, count: 0, total: 0, savings_rate: null } })
 
 describe('Summary', () => {
   it('household this month: every old sentence and figure, in one card', () => {
@@ -97,7 +97,7 @@ describe('Summary, fix round 1', () => {
     const { unmount } = wrap(<Summary {...base} data={noRate} />)
     expect(screen.queryByText(/came in/)).toBeNull()
     unmount()
-    wrap(<Summary {...base} data={makeInsights({ total_spent: 0, in_out: { in: 0, out: 0, logged: 0, cash_not_logged: 0, net: 0 }, kpis: { ...makeInsights().kpis, count: 0, savings_rate: 57.2 } })} />)
+    wrap(<Summary {...base} data={makeInsights({ total_spent: 0, in_out: { in: 0, out: 0, net: 0 }, kpis: { ...makeInsights().kpis, count: 0, savings_rate: 57.2 } })} />)
     expect(screen.queryByText(/of what came in/)).toBeNull()
   })
 

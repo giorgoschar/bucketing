@@ -573,20 +573,18 @@ def test_person_filter_on_income_is_the_recipient(db, authed):
     assert _insights(db, authed, paid_by=partner.id)["income_total"] == D("700.00")
 
 
-def test_in_out_net_includes_cash_not_yet_logged(db, authed):
+def test_in_out_net_leaves_out_cash_in_the_wallet(db, authed):
     _income(db, authed, 1000)
     _expense(db, authed, 200)
-    # 50 taken into the wallet, nothing logged: 50 not yet logged.
+    # 50 taken into the wallet, not spent yet.
     add_movement(db, authed.household_id, authed.user_id, "take", D("50"), "EUR", date(2026, 1, 3))
     data = _insights(db, authed)
     assert data["in_out"] == {
         "in": D("1000.00"),
-        "out": D("250.00"),
-        "logged": D("200.00"),
-        "cash_not_logged": D("50.00"),
-        "net": D("750.00"),
+        "out": D("200.00"),
+        "net": D("800.00"),
     }
-    assert data["net"] == D("750.00")
+    assert data["net"] == D("800.00")
 
 
 def test_in_out_leaves_out_the_stash(db, authed):
@@ -614,7 +612,7 @@ def test_dashboard_in_out_net(client, db, authed):
     r = client.get("/dashboard")
     assert r.status_code == 200
     assert "data-in-out" in r.text
-    assert "€1,000.00" in r.text and "€250.00" in r.text and "+€750.00" in r.text
+    assert "€1,000.00" in r.text and "€200.00" in r.text and "+€800.00" in r.text
 
 
 def test_dashboard_in_out_shows_without_income_buckets(client, db, authed):

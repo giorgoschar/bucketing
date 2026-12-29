@@ -5,7 +5,8 @@ import type { QrReceipt } from './types'
 export type TxnType = 'expense' | 'income'
 export type Method = 'card' | 'cash' | 'apple_pay' | 'transfer' | 'other'
 export const METHODS: readonly Method[] = ['card', 'cash', 'apple_pay', 'transfer', 'other']
-export type TookFrom = 'none' | 'stash' | 'bank'
+/** What a cash expense is paid from: your wallet ('none': no take to record) or straight from your stash. */
+export type TookFrom = 'none' | 'stash'
 export type SplitMode = 'equal' | 'amounts' | 'percent'
 export type DefaultField = 'bucket' | 'category' | 'payer' | 'method'
 export type ReceiptField = 'amount' | 'currency' | 'date' | 'merchant' | 'category'
@@ -206,7 +207,7 @@ function step(s: ComposerState, a: Action): ComposerState {
         : { ...s, tookFrom: a.value }
     case 'setCashMode':
       return a.on
-        ? { ...s, cashMode: true, method: 'cash', tookFrom: 'stash', paidBy: a.meId, ownShare: false, splits: s.ownShare ? [] : s.splits }
+        ? { ...s, cashMode: true, method: 'cash', tookFrom: 'none', paidBy: a.meId, ownShare: false, splits: s.ownShare ? [] : s.splits }
         : { ...s, cashMode: false, method: a.defaultMethod, tookFrom: 'none' }
     case 'pickCurrency':
       return {

@@ -81,13 +81,6 @@
       "reason_pct": null
     }
   ],
-  "cash": [
-    {
-      "member_id": "fefb844e-3845-40d7-a3c3-176c63f18997",
-      "name": "User1",
-      "not_yet_logged": 45.0
-    }
-  ],
   "categories_over": [
     {
       "category_id": "0a692270-69ee-435e-a248-a230f3f26af2",

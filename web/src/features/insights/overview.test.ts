@@ -4,7 +4,7 @@ import { deltaText, paidOutSentence, isFlowing, summaryParts, visibleWidgets } f
 
 const THIS = { preset: 'this_month' } as const
 
-const EMPTY = makeInsights({ total_spent: 0, in_out: { in: 0, out: 0, logged: 0, cash_not_logged: 0, net: 0 }, kpis: { ...makeInsights().kpis, count: 0, total: 0 } })
+const EMPTY = makeInsights({ total_spent: 0, in_out: { in: 0, out: 0, net: 0 }, kpis: { ...makeInsights().kpis, count: 0, total: 0 } })
 const NO_MIN = makeInsights({ fuel: null, kpis: { ...makeInsights().kpis, savings_rate: null, largest: null } })
 
 // Phase C §2.2: the old single list is now three tabs; Summary stands for headline, On track, In/Out/Net and Savings rate.

@@ -10,7 +10,6 @@ export type OpenEntry = S['OpenEntryOut']
 export type StatementPlanned = S['StatementPlannedOut']
 export type BudgetOver = S['BudgetOverOut']
 export type BillChanged = S['BillChangedOut']
-export type CashLeft = S['CashLeftOut']
 export type CategoryOver = S['CategoryOverOut']
 export type BiggestExpense = S['BiggestOut']
 

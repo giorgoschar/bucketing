@@ -1,19 +1,13 @@
 """
-Low-maintenance cash: a private stash and a wallet per member.
-
-Model (app.services.cash): cash taken into a wallet counts as spent unless it
-is logged or still there. Per member and month::
-
-    spent          = carried + taken - put_back - still_have_end   (>= 0)
-    not_yet_logged = spent - logged - outs                         (>= 0)
-    carried(M)     = still_have_end(M-1)
+A private stash and a wallet per member (app.services.cash). Taking cash is
+not spending, a logged cash expense is::
 
     stash(owner) = stash_in - takes from it + put_back
 
 Covers the user's own scenario end to end, the formula, the stash (balance,
 overdraw, takes from a flatmate's stash with no debt), privacy (HTML + API,
 other member and household owner), "I took this from my stash" (link, edit
-sync, delete cascade), still_have, insights' "Cash (not yet logged)" line,
+sync, delete cascade), still_have,
 the expense wizard's payment default and the migration.
 """
 
@@ -37,9 +31,8 @@ from app.services import (
     get_household_settlement,
     get_member_balances,
     list_movements,
-    monthly_breakdown,
-    not_yet_logged,
     stash_balance,
+    wallet_balance,
     wallet_summary,
     withdraw_and_spend,
 )
@@ -49,7 +42,6 @@ from tests.test_isolation import _add_member_user, _web_login
 D = Decimal
 JAN, FEB = date(2026, 1, 1), date(2026, 2, 1)
 JAN_END, FEB_END = date(2026, 1, 31), date(2026, 2, 28)
-NOT_LOGGED = "Cash (not yet logged)"
 
 
 @pytest.fixture()
@@ -141,8 +133,8 @@ def _member(app, ctx):
     return c, {"X-CSRF-Token": c.cookies.get("csrf_token")}
 
 
-def _nyl(db, ctx, month=JAN, user=None):
-    return not_yet_logged(db, ctx.household_id, user or ctx.user_id, month)
+def _wallet(db, ctx, user=None):
+    return wallet_balance(db, ctx.household_id, user or ctx.user_id)
 
 
 # ---------------------------------------------------------------------------
@@ -168,7 +160,7 @@ def test_the_users_own_scenario(app, client, db, duo):
     add({"kind": "take", "amount": "100", "movement_date": "2026-01-02", "source": a})
     assert stash_balance(db, hh, a) == D("100.00")
     summary = _insights(db, duo)["summary"]
-    assert summary["total_spent"] == D("100.00") and summary["cash_not_logged"] == D("100.00")
+    assert summary["total_spent"] == D("0.00") and _wallet(db, duo) == D("100.00")
 
     # Parking 5, paid in cash, logged as an expense.
     r = client.post(
@@ -186,23 +178,16 @@ def test_the_users_own_scenario(app, client, db, duo):
     )
     assert r.status_code == 302, r.text
     data = _insights(db, duo)
-    assert _cats(data) == {"Parking": D("5.00"), NOT_LOGGED: D("95.00")}
-    assert data["summary"]["total_spent"] == D("100.00")  # no double count
-    assert data["summary"]["cash_not_logged"] == D("95.00")
-    assert {r["method"]: r["amount"] for r in data["by_method"]} == {"cash": D("100.00")}
+    assert _cats(data) == {"Parking": D("5.00")}
+    assert data["summary"]["total_spent"] == D("5.00")
+    assert {r["method"]: r["amount"] for r in data["by_method"]} == {"cash": D("5.00")}
+    assert _wallet(db, duo) == D("95.00")
 
     # 60 still in the wallet at the end of the month.
     add({"kind": "still_have", "amount": "60", "movement_date": "2026-01-31"})
     jan = wallet_summary(db, hh, a, JAN, JAN_END, viewer_id=a)
-    assert (
-        jan["taken"],
-        jan["still_have"],
-        jan["spent"],
-        jan["logged"],
-        jan["not_yet_logged"],
-    ) == (D("100.00"), D("60.00"), D("40.00"), D("5.00"), D("35.00"))
-    assert wallet_summary(db, hh, a, FEB, FEB_END, viewer_id=a)["carried"] == D("60.00")
-    assert _insights(db, duo)["summary"]["total_spent"] == D("40.00")
+    assert (jan["balance"], jan["taken"], jan["logged"]) == (D("60.00"), D("100.00"), D("5.00"))
+    assert _insights(db, duo)["summary"]["total_spent"] == D("5.00")
 
     # The flatmate takes 50 from A's stash into their own wallet.
     member, mh = _member(app, duo)
@@ -212,8 +197,8 @@ def test_the_users_own_scenario(app, client, db, duo):
         headers=mh,
     )
     assert stash_balance(db, hh, a) == D("50.00")
-    assert _nyl(db, duo, user=b) == D("50.00")
-    assert _insights(db, duo)["summary"]["total_spent"] == D("90.00")
+    assert _wallet(db, duo, user=b) == D("50.00")
+    assert _insights(db, duo)["summary"]["total_spent"] == D("5.00")
     # No debt: nothing reaches settle-up.
     assert get_household_settlement(db, hh) == []
     assert all(row["net"] == 0 for row in get_member_balances(db, hh))
@@ -299,56 +284,19 @@ def test_household_owner_role_grants_no_stash_access(app, client, db, duo):
 # ---------------------------------------------------------------------------
 
 
-def test_lazy_take_is_all_not_yet_logged(db, authed):
-    _move(db, authed, "take", 50, date(2026, 1, 3))
-    assert _nyl(db, authed) == D("50.00")
-
-
 def test_stash_in_alone_is_not_spending(db, authed):
     _move(db, authed, "stash_in", 500, date(2026, 1, 3))
-    assert _nyl(db, authed) == D("0.00")
+    assert _wallet(db, authed) == D("0.00")
     assert _insights(db, authed)["summary"]["total_spent"] == D("0.00")
-
-
-def test_partial_logging_splits_category_and_not_logged(db, authed):
-    food = _category(db, authed, "Coffee")
-    _move(db, authed, "take", 50, date(2026, 1, 3))
-    _cash(db, authed, 20, date(2026, 1, 4), category_id=food.id)
-    data = _insights(db, authed)
-    assert _cats(data) == {"Coffee": D("20.00"), NOT_LOGGED: D("30.00")}
-    assert data["summary"]["total_spent"] == D("50.00")
-    assert data["summary"]["cash_not_logged"] == D("30.00")
 
 
 def test_put_back_is_not_spent(db, authed):
     _move(db, authed, "stash_in", 100, date(2026, 1, 1))
     _move(db, authed, "take", 80, date(2026, 1, 2), stash_owner=authed.user_id)
     _move(db, authed, "put_back", 30, date(2026, 1, 20))
-    (jan,) = monthly_breakdown(db, authed.household_id, authed.user_id, JAN, JAN)
-    assert (jan["taken"], jan["put_back"], jan["spent"], jan["not_yet_logged"]) == (
-        D("80.00"),
-        D("30.00"),
-        D("50.00"),
-        D("50.00"),
-    )
+    assert _wallet(db, authed) == D("50.00")
+    assert _insights(db, authed)["summary"]["total_spent"] == D("0.00")
     assert stash_balance(db, authed.household_id, authed.user_id) == D("50.00")
-
-
-def test_still_have_carries_into_next_month(db, authed):
-    _move(db, authed, "take", 100, date(2026, 1, 2))
-    _cash(db, authed, 30, date(2026, 1, 10))
-    _move(db, authed, "still_have", 40, date(2026, 1, 31))
-    _cash(db, authed, 10, date(2026, 2, 5))
-    jan, feb = monthly_breakdown(db, authed.household_id, authed.user_id, JAN, FEB)
-    assert jan["not_yet_logged"] == D("30.00") and jan["still_have"] == D("40.00")
-    assert feb["carried"] == D("40.00") and feb["still_have"] is None
-    assert feb["not_yet_logged"] == D("30.00")
-
-
-def test_not_yet_logged_floors_at_zero(db, authed):
-    _move(db, authed, "take", 20, date(2026, 1, 2))
-    _cash(db, authed, 50, date(2026, 1, 3))
-    assert _nyl(db, authed) == D("0.00")
 
 
 def test_legacy_outs_still_count(db, authed):
@@ -356,10 +304,10 @@ def test_legacy_outs_still_count(db, authed):
     _move(db, authed, "take", 100, date(2026, 1, 2))
     _move(db, authed, "out", 15, date(2026, 1, 3), category_id=gift.id)
     _move(db, authed, "out", 25, date(2026, 1, 4))  # lent to a friend: not spending
-    assert _nyl(db, authed) == D("60.00")
+    assert _wallet(db, authed) == D("60.00")
     data = _insights(db, authed)
-    assert _cats(data) == {"Gifts": D("15.00"), NOT_LOGGED: D("60.00")}
-    assert data["summary"]["total_spent"] == D("75.00")
+    assert _cats(data) == {"Gifts": D("15.00")}
+    assert data["summary"]["total_spent"] == D("15.00")
 
 
 def test_own_share_cash_expense_credits_each_member(db, duo):
@@ -374,8 +322,8 @@ def test_own_share_cash_expense_credits_each_member(db, duo):
         mode=PayerMode.own_share.value,
         splits=[(duo.user_id, D("70")), (duo.partner_id, D("30"))],
     )
-    assert _nyl(db, duo) == D("30.00")
-    assert _nyl(db, duo, user=duo.partner_id) == D("70.00")
+    assert _wallet(db, duo) == D("30.00")
+    assert _wallet(db, duo, user=duo.partner_id) == D("70.00")
 
 
 def test_wallet_figures_are_household_visible_but_put_backs_are_not(db, duo):
@@ -385,13 +333,13 @@ def test_wallet_figures_are_household_visible_but_put_backs_are_not(db, duo):
     _move(db, duo, "put_back", 30, date(2026, 1, 3))
     mine = wallet_summary(db, hh, a, JAN, JAN_END, viewer_id=a)
     seen = wallet_summary(db, hh, a, JAN, JAN_END, viewer_id=b)
-    assert (mine["taken"], mine["put_back"], mine["not_yet_logged"]) == (
+    assert (mine["taken"], mine["put_back"], mine["balance"]) == (
         D("80.00"),
         D("30.00"),
         D("50.00"),
     )
     assert "put_back" not in seen
-    assert (seen["taken"], seen["not_yet_logged"]) == (D("50.00"), D("50.00"))
+    assert (seen["taken"], seen["balance"]) == (D("50.00"), None)
 
 
 # ---------------------------------------------------------------------------
@@ -484,7 +432,7 @@ def test_cash_page_offers_every_stash_and_the_bank(client, db, duo):
     page = client.get("/cash").text
     assert "From: my stash" in page and "From: Flatmate's stash" in page
     assert 'value="bank"' in page
-    assert "Your stash" in page and "Still have" in page
+    assert "Your stash" in page and "Recount wallet" in page
 
 
 # ---------------------------------------------------------------------------
@@ -517,7 +465,7 @@ def test_take_and_spend_links_and_nets_out(db, authed):
     assert (mv.kind, mv.amount, mv.stash_owner_id, mv.user_id) == ("take", D("40"), me, me)
     assert txn.payment_method == "cash"
     assert stash_balance(db, hh, me) == D("60.00")
-    assert _nyl(db, authed) == D("0.00")
+    assert _wallet(db, authed) == D("0.00")
     assert _cats(_insights(db, authed)) == {"Groceries": D("40.00")}
 
 
@@ -626,7 +574,7 @@ def test_wizard_took_cash_checkbox(client, db, authed):
     assert r.status_code == 400
     assert db.query(Transaction).count() == 2
     page = client.get("/transactions/new").text
-    assert "I took this from my stash" in page and "pocket" not in page.lower()
+    assert "Not from my wallet" in page and "pocket" not in page.lower()
 
 
 def test_wizard_card_ignores_took_cash(client, db, authed):
@@ -803,7 +751,7 @@ def test_cash_page_take_and_spend(client, db, authed):
     )
     mv = db.query(CashMovement).filter_by(kind="take").one()
     assert mv.transaction_id == txn.id and mv.stash_owner_id == authed.user_id
-    assert _nyl(db, authed) == D("0.00")
+    assert _wallet(db, authed) == D("0.00")
 
 
 def test_take_and_spend_needs_your_own_stash_or_the_bank(client, db, duo):
@@ -866,8 +814,8 @@ def test_payerless_cash_expense_is_the_submitters(client, db, authed):
     }
     assert client.post("/transactions", headers=authed.headers, data=form).status_code == 302
     assert db.query(Transaction).filter_by(notes="coffee").one().paid_by == authed.user_id
-    assert _nyl(db, authed) == D("30.00")
-    assert _insights(db, authed)["summary"]["total_spent"] == D("50.00")
+    assert _wallet(db, authed) == D("30.00")
+    assert _insights(db, authed)["summary"]["total_spent"] == D("20.00")
     # A card expense may still be left without a payer.
     form.update(payment_method="card", notes="card")
     assert client.post("/transactions", headers=authed.headers, data=form).status_code == 302
@@ -911,8 +859,8 @@ def test_still_have_html_and_api(client, db, authed):
     mv = db.query(CashMovement).filter_by(kind="still_have").one()
     assert mv.amount == D("42.50") and mv.category_id is None
     page = client.get("/cash?month=2026-01")
-    assert "Still have: €42.50" in page.text
-    assert _nyl(db, authed) == D("57.50")
+    assert "Wallet recount: €42.50" in page.text
+    assert _wallet(db, authed) == D("42.50")
 
     h = _bearer(authed, authed.user_id)
     r = client.post(
@@ -922,7 +870,7 @@ def test_still_have_html_and_api(client, db, authed):
     )
     assert r.status_code == 201 and r.json()["kind"] == "still_have"
     r = client.get("/api/v1/cash/summary?month=2026-01", headers=h)
-    assert r.json()["wallet"]["still_have"] == 50.0
+    assert r.json()["wallet"]["balance"] == 50.0
 
 
 def test_still_have_zero_records_an_empty_wallet(client, db, authed):
@@ -934,9 +882,7 @@ def test_still_have_zero_records_an_empty_wallet(client, db, authed):
         data={"kind": "still_have", "amount": "0", "movement_date": "2026-01-31"},
     )
     assert r.status_code in (200, 302), r.text
-    jan, feb = monthly_breakdown(db, authed.household_id, authed.user_id, JAN, FEB)
-    assert jan["still_have"] == D("0.00") and jan["not_yet_logged"] == D("100.00")
-    assert feb["carried"] == D("0.00")
+    assert _wallet(db, authed) == D("0.00")
 
     h = _bearer(authed, authed.user_id)
     r = client.post(
@@ -973,193 +919,6 @@ def test_legacy_kinds_cannot_be_logged(client, db, authed):
 # ---------------------------------------------------------------------------
 # Insights: "Cash (not yet logged)", household-visible
 # ---------------------------------------------------------------------------
-
-
-@pytest.fixture()
-def cash_mix(db, duo):
-    _move(db, duo, "stash_in", 500, date(2026, 1, 1))  # never spending
-    _move(db, duo, "take", 50, date(2026, 1, 2), stash_owner=duo.user_id)  # owner
-    _move(db, duo, "take", 30, date(2026, 1, 2), user=duo.partner_id)  # member, bank
-    return duo
-
-
-def test_insights_household_counts_everyones_not_logged(db, cash_mix):
-    data = _insights(db, cash_mix)
-    assert data["summary"]["cash_not_logged"] == D("80.00")
-    assert _cats(data)[NOT_LOGGED] == D("80.00")
-
-
-def test_insights_person_filter(db, cash_mix):
-    me, them = cash_mix.user_id, cash_mix.partner_id
-    assert _insights(db, cash_mix, paid_by=me)["summary"]["cash_not_logged"] == D("50.00")
-    assert _insights(db, cash_mix, paid_by=them)["summary"]["cash_not_logged"] == D("30.00")
-
-
-def test_insights_widgets_that_include_not_logged(db, cash_mix):
-    data = _insights(db, cash_mix)
-    assert data["kpis"]["total"] == D("80.00")
-    assert {r["method"]: r["amount"] for r in data["by_method"]} == {"cash": D("80.00")}
-    assert data["cash_share"] == D("100.0")
-    assert data["bucket_breakdown"] == []  # no bucket
-    assert data["net"] == D("-80.00")
-    # A bucket filter leaves it out entirely.
-    filtered = _insights(db, cash_mix, bucket_ids=cash_mix.bucket_id)
-    assert filtered["summary"]["cash_not_logged"] == D("0.00")
-    assert filtered["summary"]["total_spent"] == D("0.00")
-
-
-def test_insights_trend_includes_not_logged(db, authed):
-    from app.core.clock import local_today
-
-    _move(db, authed, "take", 45, local_today())
-    data = build_insights(db, authed.household_id, InsightFilters())
-    assert data["trend"][-1]["total"] == D("45.00")
-    assert data["summary"]["cash_not_logged"] == D("45.00")
-
-
-def test_insights_html_and_api_for_another_member(app, client, db, cash_mix):
-    member, _ = _member(app, cash_mix)
-    r = member.get(
-        f"/insights?preset=custom&start_date=2026-01-01&end_date=2026-01-31"
-        f"&paid_by={cash_mix.user_id}"
-    )
-    assert r.status_code == 200
-    assert NOT_LOGGED in r.text and "500.00" not in r.text
-    h = _bearer(cash_mix, cash_mix.partner_id)
-    r = client.get(
-        f"/api/v1/insights?preset=custom&start_date=2026-01-01&end_date=2026-01-31"
-        f"&paid_by={cash_mix.user_id}",
-        headers=h,
-    )
-    assert r.status_code == 200
-    assert r.json()["cash_not_logged"] == 50.0 and "cash_untracked" not in r.json()
-
-
-def test_me_and_dashboard_show_not_logged(client, db, authed):
-    from app.core.clock import local_today
-
-    _move(db, authed, "stash_in", 777, local_today(), note="hidden-savings")
-    _move(db, authed, "take", 45, local_today())
-    me = client.get("/me").text
-    assert NOT_LOGGED in me.split("share by category", 1)[1]
-    assert "Not yet logged" in me and "777" not in without_ids(me)
-    dash = client.get("/dashboard").text
-    assert "45.00 cash not yet logged" in dash and "777" not in without_ids(dash)
-
-
-def test_forecast_includes_not_logged_cash(db, duo):
-    from app.core.clock import local_today
-
-    today = local_today()
-    for back in (1, 2, 3):
-        y, m = today.year, today.month - back
-        while m <= 0:
-            m, y = m + 12, y - 1
-        _move(db, duo, "take", 300, date(y, m, 10))
-        _move(db, duo, "stash_in", 999, date(y, m, 10))  # never spending
-    _move(db, duo, "take", 50, today)
-    for paid_by in ("", duo.partner_id):
-        forecast = build_insights(db, duo.household_id, InsightFilters(paid_by=paid_by))["forecast"]
-        assert forecast["baseline"] == D("300.00"), paid_by
-        assert forecast["spend_so_far"] == D("50.00"), paid_by
-
-
-# ---------------------------------------------------------------------------
-# Regressions carried over: carry, later logging, partial windows
-# ---------------------------------------------------------------------------
-
-
-def test_mid_month_still_have_carries_what_is_left(db, authed):
-    _move(db, authed, "take", 100, date(2026, 1, 1))
-    _move(db, authed, "still_have", 100, date(2026, 1, 5))
-    _cash(db, authed, 30, date(2026, 1, 10))
-    jan, feb = monthly_breakdown(db, authed.household_id, authed.user_id, JAN, FEB)
-    assert jan["not_yet_logged"] == D("0.00") and jan["still_have"] == D("70.00")
-    assert feb["carried"] == D("70.00") and feb["not_yet_logged"] == D("70.00")
-    # Only 100 was ever taken: 30 logged + 70 not yet logged, nothing twice.
-    assert _insights(db, authed, end="2026-02-28")["summary"]["total_spent"] == D("100.00")
-
-
-def test_put_back_after_a_mid_month_still_have_is_not_carried(db, authed):
-    _move(db, authed, "take", 100, date(2026, 1, 1))
-    _move(db, authed, "still_have", 100, date(2026, 1, 5))
-    _move(db, authed, "put_back", 20, date(2026, 1, 6))
-    _move(db, authed, "take", 10, date(2026, 1, 7))
-    jan, feb = monthly_breakdown(db, authed.household_id, authed.user_id, JAN, FEB)
-    assert jan["still_have"] == D("90.00") and jan["not_yet_logged"] == D("0.00")
-    assert feb["carried"] == D("90.00")
-
-
-def test_cash_logged_next_month_is_not_counted_twice(db, authed):
-    """Take 100 in January, log 60 then and 40 in February: 100 spent."""
-    _move(db, authed, "take", 100, date(2026, 1, 2))
-    _cash(db, authed, 60, date(2026, 1, 10))
-    _cash(db, authed, 40, date(2026, 2, 5))
-    jan, feb = monthly_breakdown(db, authed.household_id, authed.user_id, JAN, FEB)
-    assert jan["not_yet_logged"] == D("0.00") and feb["not_yet_logged"] == D("0.00")
-    summary = _insights(db, authed, end="2026-02-28")["summary"]
-    assert summary["total_spent"] == D("100.00") and summary["cash_not_logged"] == D("0.00")
-
-
-def test_later_overspend_only_uses_up_what_was_left(db, authed):
-    _move(db, authed, "take", 100, date(2026, 1, 2))
-    _cash(db, authed, 30, date(2026, 1, 10))
-    _cash(db, authed, 50, date(2026, 2, 5))
-    jan, feb = monthly_breakdown(db, authed.household_id, authed.user_id, JAN, FEB)
-    assert jan["not_yet_logged"] == D("20.00") and feb["not_yet_logged"] == D("0.00")
-    assert _insights(db, authed, end="2026-02-28")["summary"]["total_spent"] == D("100.00")
-
-
-def test_later_overspend_stops_at_a_still_have(db, authed):
-    """A still_have says what was really left; later logging cannot undo it."""
-    _move(db, authed, "take", 100, date(2026, 1, 2))
-    _move(db, authed, "still_have", 0, date(2026, 1, 31))
-    _cash(db, authed, 40, date(2026, 2, 5))
-    jan, feb = monthly_breakdown(db, authed.household_id, authed.user_id, JAN, FEB)
-    assert jan["not_yet_logged"] == D("100.00") and feb["not_yet_logged"] == D("0.00")
-
-
-def test_partial_window_counts_not_logged_cash_from_its_takes(db, authed):
-    _move(db, authed, "take", 50, date(2026, 1, 3))
-    _move(db, authed, "take", 30, date(2026, 1, 20))
-
-    def nyl(start, end):
-        return _insights(db, authed, start=start, end=end)["summary"]["cash_not_logged"]
-
-    assert nyl("2026-01-01", "2026-01-31") == D("80.00")
-    assert nyl("2026-01-01", "2026-01-10") == D("50.00")
-    assert nyl("2026-01-11", "2026-01-31") == D("30.00")
-    assert nyl("2025-12-28", "2026-01-02") == D("0.00")
-
-
-def test_partial_windows_add_up_to_the_month(db, authed):
-    _move(db, authed, "take", 100, date(2026, 1, 2))
-    _cash(db, authed, 60, date(2026, 1, 20))
-    first = _insights(db, authed, start="2026-01-01", end="2026-01-10")["summary"]
-    rest = _insights(db, authed, start="2026-01-11", end="2026-01-31")["summary"]
-    assert first["total_spent"] == D("40.00") and first["cash_not_logged"] == D("40.00")
-    assert rest["total_spent"] == D("60.00") and rest["cash_not_logged"] == D("0.00")
-
-
-def test_carried_cash_counts_from_the_first_of_the_month(db, authed):
-    _move(db, authed, "still_have", 40, date(2025, 12, 31))
-    assert _insights(db, authed, start="2026-01-01", end="2026-01-04")["summary"][
-        "cash_not_logged"
-    ] == D("40.00")
-    assert _insights(db, authed, start="2026-01-05", end="2026-01-31")["summary"][
-        "cash_not_logged"
-    ] == D("0.00")
-
-
-def test_kpi_previous_window_does_not_take_a_whole_month_of_cash(db, authed):
-    """On 6 October, 1-6 Oct is compared with 25-30 Sep, not with all of September."""
-    _move(db, authed, "take", 300, date(2026, 9, 3))
-    _move(db, authed, "take", 50, date(2026, 10, 2))
-    data = build_insights(
-        db, authed.household_id, InsightFilters(preset="this_month", today=date(2026, 10, 6))
-    )
-    assert data["kpis"]["total"] == D("50.00")
-    assert data["kpis"]["previous_total"] == D("0.00")
 
 
 # ---------------------------------------------------------------------------
@@ -1388,24 +1147,6 @@ def test_only_the_taker_changes_what_an_expense_took_from_their_stash(client, db
     assert stash_balance(db, hh, a) == D("170.00")
 
 
-def test_cash_logged_after_a_still_have_does_not_reach_past_it(db, authed):
-    """Logged after the still_have beyond what it held came from somewhere
-    unrecorded: it must not use up the not-yet-logged cash before it."""
-    _move(db, authed, "take", 100, date(2026, 1, 2))
-    _move(db, authed, "still_have", 30, date(2026, 2, 10))
-    _cash(db, authed, 50, date(2026, 2, 20))
-    jan, feb = monthly_breakdown(db, authed.household_id, authed.user_id, JAN, FEB)
-    assert jan["not_yet_logged"] == D("70.00") and feb["not_yet_logged"] == D("0.00")
-    assert feb["still_have"] == D("0.00")
-
-
-def test_cash_logged_after_a_still_have_in_the_same_month(db, authed):
-    _move(db, authed, "take", 100, date(2026, 2, 1))
-    _move(db, authed, "still_have", 30, date(2026, 2, 10))
-    _cash(db, authed, 50, date(2026, 2, 20))
-    assert _nyl(db, authed, month=FEB) == D("70.00")
-
-
 def test_others_never_see_a_negative_taken(client, db, duo):
     """A put back of carried-in cash would show as negative takes, i.e. the
     put-back amount; others see 0 instead."""
@@ -1479,51 +1220,3 @@ def test_private_cash_page_is_never_cached(client, db, authed):
     assert r.status_code == 200 and "no-store" in r.headers["cache-control"]
     sw = Path("static/sw.js").read_text()
     assert "no-store" in sw
-
-
-def test_log_it_after_a_still_have_on_the_same_day_clears_it(db, authed):
-    """Still have shows what is left to log; "Log it" saves a cash expense
-    dated today. It was spent before the count, so it must clear the gap,
-    not eat into what is in hand."""
-    _move(db, authed, "take", 100, date(2026, 2, 1))
-    _move(db, authed, "still_have", 40, date(2026, 2, 10))
-    _cash(db, authed, 60, date(2026, 2, 10))
-    (feb,) = monthly_breakdown(db, authed.household_id, authed.user_id, FEB, FEB)
-    assert feb["still_have"] == D("40.00") and feb["not_yet_logged"] == D("0.00")
-
-
-def test_a_take_logged_after_a_still_have_on_the_same_day_is_in_the_count(db, authed):
-    """Count 140, then log the ATM 100 that was already in it: still 140 in
-    hand, not 240."""
-    _move(db, authed, "still_have", 140, date(2026, 2, 10))
-    _move(db, authed, "take", 100, date(2026, 2, 10))
-    (feb,) = monthly_breakdown(db, authed.household_id, authed.user_id, FEB, FEB)
-    assert feb["still_have"] == D("140.00")
-
-
-def test_api_recount_wallet_and_count_the_rest_as_spent(client, db, authed):
-    """Recount with "the rest was spent": what the count leaves unexplained
-    becomes one cash expense, and the month has nothing left to log."""
-    from app.core.clock import local_today
-
-    today = local_today()
-    _move(db, authed, "take", 100, today)
-    _cash(db, authed, 25, today)
-    r = client.post(
-        "/api/v1/cash/movements",
-        headers=_bearer(authed, authed.user_id),
-        json={
-            "kind": "still_have",
-            "amount": "30",
-            "spend_bucket_id": authed.bucket_id,
-        },
-    )
-    assert r.status_code == 201, r.text
-    rest = db.query(Transaction).filter(Transaction.amount == D("45")).one()
-    assert (rest.payment_method, rest.paid_by, rest.transaction_date) == (
-        "cash",
-        authed.user_id,
-        today,
-    )
-    w = wallet_summary(db, authed.household_id, authed.user_id, today.replace(day=1), today)
-    assert (w["still_have"], w["not_yet_logged"]) == (D("30.00"), D("0.00"))

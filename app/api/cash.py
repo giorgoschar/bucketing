@@ -11,9 +11,8 @@ much is there. Household owners get no special access. See app.services.cash
 for the model.
 
 Responses are typed (``*Out`` below). Money is a JSON number, as it was before
-the models (``planning_models.Money``); ``/summary`` keeps its older shape: a
-``labelled_out`` term, and no ``put_back`` key at all on another member's
-wallet (``/wallets`` sends it as null instead).
+the models (``planning_models.Money``); ``/summary`` has no ``put_back`` key
+at all on another member's wallet (``/wallets`` sends it as null instead).
 """
 
 import uuid
@@ -40,6 +39,7 @@ from app.services import (
     record_movement,
     record_stash_count,
     stash_balance,
+    wallet_balance,
     wallet_summaries,
     wallet_summary,
     withdraw_and_spend,
@@ -69,7 +69,7 @@ class MovementIn(BaseModel):
     stash_owner_id: str | None = None
     # A take from your own stash or the bank: also log the cash expense in
     # this bucket, with category_id and note as its category/notes. A
-    # still_have: the rest was spent, log what the count leaves as one expense.
+    # still_have (a wallet recount): log what is missing as one expense.
     spend_bucket_id: str | None = None
     category_id: str | None = None
     # A uuid4 the client makes once per save and keeps across retries
@@ -146,35 +146,29 @@ class CashMovementOut(BaseModel):
 
 class CashMovementsOut(BaseModel):
     items: list[CashMovementOut]
-    stash: Money  # the viewer's own
+    # The viewer's own, now.
+    stash: Money
+    wallet: Money
 
 
 class WalletOut(BaseModel):
-    """A member's wallet for a month (app.services.cash.wallet_summaries).
+    """A member's wallet (app.services.cash.wallet_summaries): what is in it
+    now, for the member only, and what they took and logged in the month.
     For anyone but the member, ``taken`` is net of put backs and
     ``put_back`` is null."""
 
-    carried: Money
+    balance: Money | None
     taken: Money
     put_back: Money | None
-    still_have: Money | None  # null: none entered
-    spent: Money
     logged: Money
     outs: Money
-    not_yet_logged: Money
-    # Polish C6, so the card's sum always equals not_yet_logged: this
-    # period's cash that a later month logged, and what was logged (or put
-    # back) beyond what the period had (app.services.cash._over_logged).
-    logged_cross_month: Money
-    over_logged: Money
 
 
 class SummaryWalletOut(WalletOut):
-    """``/summary``'s wallet, in its pre-model shape: plus ``labelled_out``,
-    and ``put_back`` left out altogether (not null) for another member."""
+    """``/summary``'s wallet: ``put_back`` is left out altogether (not null)
+    for another member."""
 
     put_back: Money | None = None
-    labelled_out: Money
 
 
 class CashSummaryOut(BaseModel):
@@ -224,7 +218,7 @@ def get_movements(
     db: Session = Depends(get_db),
 ):
     """Your movements and other members' takes from your stash (``member_id``
-    narrows them to one member's), plus your stash balance."""
+    narrows them to one member's), plus your stash and wallet balances."""
     user, hh_id = auth
     start = end = None
     if month:
@@ -239,6 +233,7 @@ def get_movements(
     return {
         "items": [_dict(m) for m in items],
         "stash": stash_balance(db, hh_id, user.id),
+        "wallet": wallet_balance(db, hh_id, user.id),
     }
 
 
@@ -280,7 +275,7 @@ def create_movement(
         )
         return _dict(mv)
     if body.spend_bucket_id and body.kind == STILL_HAVE:
-        # Recount, and count the rest as spent this month.
+        # Recount, and log what is missing.
         bucket = require_bucket(db, body.spend_bucket_id, hh_id)
         try:
             mv = cash_svc.recount_and_spend_rest(

@@ -15,7 +15,7 @@ export function statement(over: Partial<StatementOut> = {}): StatementOut {
     month: '2026-09', label: 'September 2026', reviewed_at: null, reviewed_on: null, reviewed_by: null, reviewed_by_name: null, closed: false, days_left: 3,
     totals: { in: 3000, out: 2240, net: 760, previous: { month: '2026-08', in: 3000, out: 2000, net: 1000 } },
     planned: { in: { planned: 3000, actual: 3000 }, out: { planned: 910, actual: 934 }, open: [] },
-    budgets_over: [], bills_changed: [], cash: [], categories_over: [], biggest: [],
+    budgets_over: [], bills_changed: [], categories_over: [], biggest: [],
     ...over,
   }
 }

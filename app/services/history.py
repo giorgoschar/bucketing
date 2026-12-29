@@ -6,7 +6,7 @@ from datetime import date, datetime
 
 from sqlalchemy.orm import Session
 
-from app.models import BillOccurrence, CashMovement, ItemDirection, Transaction, User
+from app.models import BillOccurrence, CashKind, CashMovement, ItemDirection, Transaction, User
 from app.services.bulk import bulk_history_events
 
 _NEVER = datetime.combine(date.min, datetime.min.time())
@@ -36,8 +36,11 @@ def transaction_history(db: Session, txn: Transaction) -> list[dict]:
         text = f"{verb} {occ.bill.name} · {occ.due_date:%b %Y}"
         events.append(event(occ.paid_at, "entry_linked", name(occ.paid_by), text))
     for mv in db.query(CashMovement).filter(CashMovement.transaction_id == txn.id):
-        source = "their stash" if mv.stash_owner_id else "the bank"
-        text = f"Cash taken from {source}" + (" (since removed)" if mv.deleted_at else "")
+        if mv.kind == CashKind.still_have.value:
+            what = "Missing from a wallet recount"
+        else:
+            what = f"Cash taken from {'their stash' if mv.stash_owner_id else 'the bank'}"
+        text = what + (" (since removed)" if mv.deleted_at else "")
         events.append(event(mv.created_at, "cash_taken", name(mv.user_id), text))
     events.extend(bulk_history_events(db, txn.household_id, txn.id))
     events.sort(key=lambda e: e["at"] or _NEVER, reverse=True)

@@ -3,8 +3,8 @@ import { Link, useNavigate } from 'react-router'
 import type { EntryOut, MatchOut } from '../../data/types'
 import { dismissFailed } from '../../offline/useQueue'
 import { Badge } from '../../ui/Badge'
-import { formatMoney, formatMonthName, formatShortDate } from '../../ui/format'
-import { AlertIcon, CheckIcon, ClockIcon, LinkIcon, WalletIcon, XIcon } from '../../ui/icons'
+import { formatMonthName, formatShortDate } from '../../ui/format'
+import { AlertIcon, CheckIcon, ClockIcon, LinkIcon, XIcon } from '../../ui/icons'
 import { ListRow } from '../../ui/ListRow'
 import { Money } from '../../ui/Money'
 import { EntrySheet, type EntryIntent } from '../plan/EntrySheet'
@@ -182,17 +182,6 @@ function AttentionRow({ item, lead, onOpen }: { item: AttentionItem; lead: boole
         </div>
       )
     }
-    case 'cash':
-      return (
-        <div className="home-attn__item">
-          <span className="ui-ico ui-ico--warn" aria-hidden="true"><WalletIcon /></span>
-          <div className="home-attn__text">
-            <div className="ui-row__title home-attn__wrapnum"><span className="ui-num">{formatMoney(item.amount)}</span> cash not logged yet</div>
-          </div>
-          <button type="button" className={act(lead)}
-            onClick={() => navigate(`/new?mode=cash&take=none&amount=${item.amount.toFixed(2)}`)}>Log it</button>
-        </div>
-      )
     case 'pantry':
       return (
         <div className="home-attn__item">

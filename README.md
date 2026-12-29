@@ -58,7 +58,7 @@ A new household is empty, so the screens fill in as you add things. A quick tour
 2. **Add a recurring bill:** Plan › **Items** › New. Give one a fixed amount (rent) and leave one without (electricity), and set its "Track usage" to kWh.
 3. **Pay a bill:** Plan › Upcoming › tap the bill › Paid. For the variable one, set the amount and the usage first.
 4. **Set a budget:** Plan › Budgets.
-5. **Cash:** Plan › Cash › Take, then add a cash expense, and watch "not yet logged" change.
+5. **Cash:** Plan › Cash › Take, then add a cash expense, and watch the wallet go down.
 6. **Pantry:** Plan › Pantry › ＋. Type a barcode from something in your kitchen (for example `5201054017906`), add it, and use − / + on the row. Product names come from Open Food Facts, so this step needs internet.
 7. **Insights:** the dashboard, then **Bills** for the history of the bill you paid.
 8. **Desktop:** widen the window past 1024 px: the tabs become a sidebar, Activity becomes a table, and Add opens as a side panel.

@@ -4,7 +4,7 @@ import { useCategoriesVsUsual } from '../hooks'
 import type { WidgetCtx } from '../Insights'
 import { HOUSEHOLD, insightsSearch } from '../lens'
 import { singleMonth } from '../overview'
-import { CASH_NOT_LOGGED, UNCATEGORISED, type CategoryUsual } from '../types'
+import { UNCATEGORISED, type CategoryUsual } from '../types'
 import { Card } from '../widgets/Card'
 
 /** Every category in the period: amount, share of spending, and against its usual (spec §5.4). */
@@ -39,19 +39,16 @@ function Table({ data, period, lens, usual }: Pick<WidgetCtx, 'data' | 'period' 
           <tbody>
             {data.categories.map((c) => {
               const id = c.category_id === null ? UNCATEGORISED : c.category_id
-              const isCash = c.category_id === CASH_NOT_LOGGED
               return (
                 <tr key={id}>
                   <th scope="row">
-                    {isCash ? <span><span aria-hidden="true">{c.icon}</span> {c.name}</span> : (
-                      <Link to={`/insights/category/${encodeURIComponent(id)}${insightsSearch(period, lens)}&tab=trends`}>
-                        <span aria-hidden="true">{c.icon}</span> {c.name}
-                      </Link>
-                    )}
+                    <Link to={`/insights/category/${encodeURIComponent(id)}${insightsSearch(period, lens)}&tab=trends`}>
+                      <span aria-hidden="true">{c.icon}</span> {c.name}
+                    </Link>
                   </th>
                   <td className="ui-num">{eur(c.amount)}</td>
                   <td className="ui-num">{Math.round(c.pct)}%</td>
-                  <td>{isCash ? '—' : against(c.category_id, c.name)}</td>
+                  <td>{against(c.category_id, c.name)}</td>
                 </tr>
               )
             })}

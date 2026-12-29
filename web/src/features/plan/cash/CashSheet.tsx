@@ -9,9 +9,9 @@ import { ToggleRow } from '../../../ui/ToggleRow'
 import { centsToString } from '../../composer/amount'
 import { AmountField } from './AmountField'
 import type { CashSheetMode } from './Cash'
-import { CENT_EPS, euros, initial, tint, typedCents, walletSum } from './format'
+import { euros, initial, tint, typedCents } from './format'
 import { useCashWrite, useWriteId } from './hooks'
-import type { CashWalletMemberOut, MovementBody } from './types'
+import { type CashWalletMemberOut, type MovementBody, num } from './types'
 
 /** The server's OWN_STASH_SHORT (app/services/cash.py); the client pre-checks it with the known stash. */
 const OWN_STASH_SHORT = 'Not enough cash in your stash.'
@@ -31,12 +31,11 @@ export interface CashSheetProps {
   /** The month's wallets, the viewer first (is_me). */
   members: CashWalletMemberOut[]
   currency: string
-  /** The shown month is today's. Put back and Still have write into today's month (and Still have previews
-   *  the shown month's wallet), so on another month the sheet offers Take only (final review I1). */
+  /** The shown month is today's. Put back and Recount write into today's month, so on another month the sheet offers Take only (final review I1). */
   current?: boolean
 }
 
-/** Take / Put back / Still have in one sheet, and Add to stash without the segment row (spec §4.3). */
+/** Take / Put back / Recount wallet in one sheet, and Add to stash without the segment row (spec §4.3). */
 export function CashSheet({ mode: initialMode, onClose, stash, members, currency, current = true }: CashSheetProps) {
   const [mode, setMode] = useState<CashSheetMode>(initialMode)
   const [text, setText] = useState('')
@@ -47,6 +46,8 @@ export function CashSheet({ mode: initialMode, onClose, stash, members, currency
   /** A member id, or 'bank'. */
   const [from, setFrom] = useState<string>(meId)
   const [spend, setSpend] = useState(false)
+  /** A recount logs what is missing unless this is switched off. */
+  const [logMissing, setLogMissing] = useState(true)
   const buckets = (useBuckets().data ?? []).filter((b) => b.status === 'active')
   const categories = useCategories().data ?? []
   const [bucketId, setBucketId] = useState('')
@@ -67,8 +68,10 @@ export function CashSheet({ mode: initialMode, onClose, stash, members, currency
   const e = (c: number) => euros(c / 100, currency)
   const stashCents = Math.round(stash * 100)
   const fromMe = mode === 'take' && from === meId
-  const canSpend = (mode === 'take' && (from === meId || from === 'bank')) || mode === 'still_have'
-  const spending = canSpend && spend
+  const walletCents = Math.round(num(me?.wallet.balance) * 100)
+  const missing = mode === 'still_have' && valid ? Math.max(0, walletCents - amount) : 0
+  const canSpend = (mode === 'take' && (from === meId || from === 'bank')) || missing > 0
+  const spending = canSpend && (mode === 'still_have' ? logMissing : spend)
   const bucket = bucketId || buckets[0]?.id || ''
   const short = fromMe && valid && amount > stashCents
   const ready = online && valid && !short && !busy && (!spending || bucket !== '')
@@ -77,7 +80,7 @@ export function CashSheet({ mode: initialMode, onClose, stash, members, currency
     ? 'Enter an amount'
     : mode === 'take' ? `Take ${e(amount)}${spending ? ' and log it' : ''}`
       : mode === 'put_back' ? `Put back ${e(amount)}`
-        : mode === 'still_have' ? `Save ${e(amount)} in hand${spending ? ' and log the rest' : ''}`
+        : mode === 'still_have' ? `Save ${e(amount)}${spending ? ` and log ${e(missing)}` : ''}`
           : `Add ${e(amount)}`
 
   const save = async () => {
@@ -85,7 +88,7 @@ export function CashSheet({ mode: initialMode, onClose, stash, members, currency
     const body: MovementBody = {
       kind: mode === 'add' ? 'stash_in' : mode,
       amount: centsToString(amount),
-      // Still have's preview assumes today (final review m4), so it is always dated today.
+      // A recount's preview assumes today (final review m4), so it is always dated today.
       movement_date: mode === 'still_have' ? todayISO() : date || null,
       note: note.trim() || null,
     }
@@ -145,7 +148,7 @@ export function CashSheet({ mode: initialMode, onClose, stash, members, currency
 
         {short && <p className="ui-field__error" role="alert">{OWN_STASH_SHORT}</p>}
 
-        {mode === 'still_have' && me && <StillPreview member={me} newCents={valid ? amount : null} currency={currency} />}
+        {mode === 'still_have' && <RecountPreview expected={walletCents} counted={valid ? amount : null} currency={currency} />}
 
         <div className="cash-form__row">
           <label className="ui-field">
@@ -166,9 +169,9 @@ export function CashSheet({ mode: initialMode, onClose, stash, members, currency
         {canSpend && (
           <div className="cash-spend">
             {mode === 'still_have'
-              ? <ToggleRow label="The rest was spent" hint="Logs what is not yet logged this month as one cash expense" checked={spend} onChange={setSpend} />
+              ? <ToggleRow label={`Log the missing ${e(missing)}`} hint="As one cash expense. Off: only the balance changes" checked={logMissing} onChange={setLogMissing} />
               : <ToggleRow label="I spent it on…" hint="Logs the expense now, so nothing is left to log" checked={spend} onChange={setSpend} />}
-            {spend && (
+            {spending && (
               <div className="cash-form__row">
                 <label className="ui-field">
                   <span className="ui-field__label">Bucket</span>
@@ -185,7 +188,7 @@ export function CashSheet({ mode: initialMode, onClose, stash, members, currency
                 </label>
               </div>
             )}
-            {spend && buckets.length === 0 && <p className="ui-field__error">No bucket to log it in. Connect once to load buckets.</p>}
+            {spending && buckets.length === 0 && <p className="ui-field__error">No bucket to log it in. Connect once to load buckets.</p>}
           </div>
         )}
 
@@ -210,16 +213,14 @@ function Source({ checked, onPick, lead, title, sub }: {
   )
 }
 
-/** Not yet logged before → after the new still-have (spec §4.3); the server is authoritative on refresh. */
-function StillPreview({ member, newCents, currency }: { member: CashWalletMemberOut; newCents: number | null; currency: string }) {
-  const { notLogged, inHand } = walletSum(member)
-  const before = notLogged
-  const after = newCents === null ? null : Math.max(0, notLogged - (newCents / 100 - (inHand ?? 0)))
-  const shown = after !== null && Math.abs(after) < CENT_EPS ? 0 : after
+/** What the wallet should hold → what was counted; the server works the difference out again on save. */
+function RecountPreview({ expected, counted, currency }: { expected: number; counted: number | null; currency: string }) {
+  const e = (c: number) => <span className="ui-num">{euros(c / 100, currency)}</span>
+  const diff = counted === null ? null : counted - expected
   return (
-    <p className="cash-preview" data-testid="still-preview">
-      Not yet logged <span className="ui-num">{euros(before, currency)}</span>
-      {shown !== null && <> → <span className="ui-num">{euros(shown, currency)}</span></>}
+    <p className="cash-preview" data-testid="recount-preview">
+      Should be {e(expected)}
+      {diff !== null && (diff === 0 ? ' · it matches' : <> · {e(Math.abs(diff))} {diff < 0 ? 'missing' : 'more than expected'}</>)}
     </p>
   )
 }

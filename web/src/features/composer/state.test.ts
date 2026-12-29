@@ -30,15 +30,15 @@ describe('re-defaulting respects touched', () => {
     expect(reduce(base({ touched: ['category'] }), { type: 'setMerchant', value: 'Coffee Island', rule }).categoryId).toBe('c-coffee')
   })
   it('a take the user picked pins Cash: a remembered Card does not replace it', () => {
-    const s = reduce(base({ method: 'cash', tookFrom: 'bank' }), { type: 'pickCategory', id: 'c-x', remembered: { payment_method: 'card' } })
-    expect(s).toMatchObject({ method: 'cash', tookFrom: 'bank' })
+    const s = reduce(base({ method: 'cash', tookFrom: 'stash' }), { type: 'pickCategory', id: 'c-x', remembered: { payment_method: 'card' } })
+    expect(s).toMatchObject({ method: 'cash', tookFrom: 'stash' })
   })
 })
 
 describe('modes and fields', () => {
-  it('cash from wallet sets cash, my wallet and locks the payer to me; off restores the method', () => {
+  it('cash from wallet sets cash, my wallet and me as the payer; off restores the method', () => {
     const on = reduce(base({ paidBy: 'u2' }), { type: 'setCashMode', on: true, meId: 'u1', defaultMethod: 'apple_pay' })
-    expect(on).toMatchObject({ cashMode: true, method: 'cash', tookFrom: 'stash', paidBy: 'u1', ownShare: false })
+    expect(on).toMatchObject({ cashMode: true, method: 'cash', tookFrom: 'none', paidBy: 'u1', ownShare: false })
     expect(reduce(on, { type: 'setCashMode', on: false, meId: 'u1', defaultMethod: 'apple_pay' })).toMatchObject({
       cashMode: false, method: 'apple_pay', tookFrom: 'none',
     })

@@ -86,7 +86,7 @@ function MonthPicture({ picture: p }: { picture: MonthPictureOut }) {
       <BucketRows rows={p.buckets.rows} estimated={est} />
       <ul className="plan-aside">
         <li>Trips & events: <Money amount={p.events_spent} /></li>
-        <li>Cash not yet logged: <Money amount={p.cash} /></li>
+        {p.cash > 0 && <li>Old “Cash out” entries: <Money amount={p.cash} /></li>}
       </ul>
       <p className="plan-aside__note">Not counted in Net.</p>
     </>
